@@ -9,9 +9,15 @@ import { useCallback, useState } from 'react';
 type Tab = 'lesson' | 'practice';
 
 export default function App() {
-  const [index, setIndex] = useState(0);
-  const [tab, setTab] = useState<Tab>(new URLSearchParams(window.location.search).has('mock') ? 'practice' : 'lesson');
   const [completed, setCompleted] = useState<string[]>(loadCompleted);
+  // ?letter=G (from "Continue" on My courses) opens that letter, if it's unlocked.
+  const [index, setIndex] = useState(() => {
+    const wanted = new URLSearchParams(window.location.search).get('letter')?.toUpperCase();
+    const i = LESSONS.findIndex((l) => l.letter === wanted);
+    const done = loadCompleted();
+    return i > 0 && done.includes(LESSONS[i - 1].letter) ? i : 0;
+  });
+  const [tab, setTab] = useState<Tab>(new URLSearchParams(window.location.search).has('mock') ? 'practice' : 'lesson');
 
   const lesson = LESSONS[index];
 
@@ -35,7 +41,7 @@ export default function App() {
   };
 return (
 <div className="flex min-h-screen flex-col">
-      <Header completed={completed.length} total={LESSONS.length} />
+      <Header backTo="/home" completed={completed.length} total={LESSONS.length} />
       <div className="flex flex-1 flex-col lg:flex-row">
         <Sidebar
           letters={LESSONS.map((l) => l.letter)}

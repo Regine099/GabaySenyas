@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import UserMenu from './UserMenu';
 
 interface Props {
@@ -6,26 +7,31 @@ interface Props {
   total: number;
 }
 
-export default function Header({ completed, total }: Props) {
+// backTo: shows a back arrow linking there (omitted on the My courses page itself).
+export default function Header({ completed, total, backTo }: Props & { backTo?: string }) {
   const [logoOk, setLogoOk] = useState(true);
   return (
     <header className="border-b border-line bg-white">
       <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            aria-label="Back"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line text-muted hover:bg-surface"
-          >
-            ←
-          </button>
-          {logoOk ? (
-            <img src="/logo.png" alt="GabaySenyas" className="h-8 sm:h-9" onError={() => setLogoOk(false)} />
-          ) : (
-            <span className="truncate text-lg font-extrabold text-navy-800">
-              Gabay<span className="text-teal-brand">Senyas</span>
-            </span>
+          {backTo && (
+            <Link
+              to={backTo}
+              aria-label="Back to my courses"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-line text-muted hover:bg-surface"
+            >
+              ←
+            </Link>
           )}
+          <Link to="/home" aria-label="My courses" className="min-w-0 rounded-lg">
+            {logoOk ? (
+              <img src="/logo.png" alt="GabaySenyas" className="h-8 sm:h-9" onError={() => setLogoOk(false)} />
+            ) : (
+              <span className="truncate text-lg font-extrabold text-navy-800">
+                Gabay<span className="text-teal-brand">Senyas</span>
+              </span>
+            )}
+          </Link>
         </div>
         <div className="flex shrink-0 items-center gap-3 sm:gap-6">
           <CourseProgress completed={completed} total={total} className="hidden w-44 sm:block md:w-56" />

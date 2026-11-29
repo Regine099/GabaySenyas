@@ -61,9 +61,9 @@ export function clearSession() {
   }
 }
 
-// Where a user lands after signing in. Admin pages are not routed yet, so everyone starts at /learn.
+// Where a user lands after signing in. Admin pages are not routed yet, so everyone starts at their course list.
 export function homePathFor(_user: User): string {
-  return '/learn';
+  return '/home';
 }
 
 // After sign-in/sign-up: return to the page RequireAuth sent them away from, else their home page.

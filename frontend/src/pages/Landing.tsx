@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { getToken } from '../lib/session';
+import SiteHeader from '../components/SiteHeader';
 
 type IconName = 'camera' | 'message' | 'chart' | 'check' | 'arrow' | 'route' | 'book';
 
@@ -88,14 +89,16 @@ const POINTS = [
 ];
 
 export default function Landing() {
-  // Signed-in users go straight to lessons; everyone else creates an account first.
-  const startPath = getToken() ? '/learn' : '/register';
+  // Signed-in users go to their courses; everyone else creates an account first.
+  const startPath = getToken() ? '/home' : '/register';
 
   // Smooth scrolling for the #features / #how / #about links, only while this page is shown.
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const root = document.documentElement;
     root.style.scrollBehavior = reduce ? 'auto' : 'smooth';
+    // Arriving from another page via /#features etc.: jump to that section once rendered.
+    if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
     return () => {
       root.style.scrollBehavior = '';
     };
@@ -103,27 +106,7 @@ export default function Landing() {
 
   return (
     <div className={`min-h-screen min-w-[320px] bg-white text-[#082d5b] antialiased ${FOCUS}`}>
-      {/* header */}
-      <header className="border-b border-[#e5edef] bg-white">
-        <div className={`${WRAP} flex items-center justify-between py-4`}>
-          <a href="#top" aria-label="GabaySenyas home">
-            <img className="block h-10 w-auto sm:h-16" src="/logo.png" alt="GabaySenyas" />
-          </a>
-          <nav className="hidden gap-7 text-sm font-bold text-[#526a80] md:flex" aria-label="Main navigation">
-            <a className="hover:text-[#079a9f]" href="#features">Features</a>
-            <a className="hover:text-[#079a9f]" href="#how">How it works</a>
-            <a className="hover:text-[#079a9f]" href="#about">About</a>
-          </nav>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
-            <a className="whitespace-nowrap rounded-lg px-2.5 py-2.5 text-sm font-bold text-[#082d5b] hover:text-[#079a9f] sm:px-3" href="/login">
-              Sign in
-            </a>
-            <a className="whitespace-nowrap rounded-lg bg-[#079a9f] px-3 py-2.5 text-sm font-bold text-white hover:bg-[#07858a] sm:px-4" href={startPath}>
-              Get started
-            </a>
-          </div>
-        </div>
-      </header>
+      <SiteHeader homeHref="#top" />
 
       {/* hero */}
       <section id="top" className="bg-[#f5fbfb]">
