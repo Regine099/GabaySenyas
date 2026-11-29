@@ -1,6 +1,9 @@
 // Login. Role comes from the account; no role selector.
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { login } from '../api/auth';
+import { ApiError } from '../api/client';
+import { homePathFor, saveSession } from '../lib/session';
 import AuthLayout, {
   FormMessage,
   INPUT,
@@ -23,6 +26,7 @@ export default function Login() {
   const [remember, setRemember] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<Message>(null);
+  const navigate = useNavigate();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -32,10 +36,15 @@ export default function Login() {
     }
     setSubmitting(true);
     setMessage(null);
-    // TODO: call the backend login endpoint once auth is implemented (src/api/auth.ts).
-    await new Promise((r) => setTimeout(r, 400));
-    setSubmitting(false);
-    setMessage({ tone: 'info', text: 'Email sign-in will work once the backend login is ready.' });
+    try {
+      const session = await login({ email: email.trim(), password });
+      saveSession(session.access_token, session.user, remember);
+      navigate(homePathFor(session.user), { replace: true });
+    } catch (error) {
+      const text = error instanceof ApiError ? error.message : 'Something went wrong. Please try again.';
+      setMessage({ tone: 'error', text });
+      setSubmitting(false);
+    }
   }
 
   return (

@@ -18,7 +18,7 @@ Error:
 { "error": { "code": "VALIDATION_ERROR", "message": "The submitted sequence is invalid." } }
 ```
 
-Common codes: `VALIDATION_ERROR` (400/422), `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `NOT_FOUND` (404), `ACCOUNT_INACTIVE` (403), `LESSON_LOCKED` (409), `SIGN_NOT_APPROVED` (403), `NO_HANDS_DETECTED` (422), `SEQUENCE_TOO_SHORT` (422), `SEQUENCE_TOO_LONG` (422), `MODEL_UNAVAILABLE` (503).
+Common codes: `VALIDATION_ERROR` (400/422), `UNAUTHENTICATED` (401), `INVALID_CREDENTIALS` (401), `EMAIL_TAKEN` (409), `FORBIDDEN` (403), `NOT_FOUND` (404), `ACCOUNT_INACTIVE` (403), `LESSON_LOCKED` (409), `SIGN_NOT_APPROVED` (403), `NO_HANDS_DETECTED` (422), `SEQUENCE_TOO_SHORT` (422), `SEQUENCE_TOO_LONG` (422), `MODEL_UNAVAILABLE` (503).
 
 ## 2. Authentication
 
@@ -31,6 +31,12 @@ Common codes: `VALIDATION_ERROR` (400/422), `UNAUTHENTICATED` (401), `FORBIDDEN`
 ```json
 { "data": { "access_token": "...", "user": { "id": 1, "name": "Ana", "role": "learner" } } }
 ```
+
+`user` also includes `email`. `GET /me` returns the same `user` object. Send the token as `Authorization: Bearer <access_token>`; it expires after `JWT_EXPIRE_MINUTES` (default 7 days).
+
+- Register: `201`. Email is trimmed and lower-cased; password is 8+ characters (max 72 bytes). Duplicate email → `409 EMAIL_TAKEN`.
+- Login: wrong email or password → `401 INVALID_CREDENTIALS` (same message for both). Deactivated account → `403 ACCOUNT_INACTIVE`.
+- `/me` without a valid token → `401 UNAUTHENTICATED`.
 
 The frontend uses `user.role` to choose the layout (learner / admin). There is no role picker at login.
 

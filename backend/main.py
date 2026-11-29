@@ -2,11 +2,28 @@
 
 Implementation should follow the domain boundaries documented in docs/.
 """
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from src.core.config import settings
+from src.core.database import init_db
+from src.core.errors import register_error_handlers
+from src.modules.auth.auth_router import router as auth_router
+from src.modules.users.users_router import router as users_router
 
-app = FastAPI(title="GabaySenyas API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="GabaySenyas API", version="0.1.0", lifespan=lifespan)
+register_error_handlers(app)
+
+app.include_router(auth_router)
+app.include_router(users_router)
 
 if settings.dev_recognition:
     from src.modules.recognition.dev_routes import router as dev_recognition_router
