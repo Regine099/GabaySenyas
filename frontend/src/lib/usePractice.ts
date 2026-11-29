@@ -22,6 +22,36 @@ const MIN_FRAME_GAP_MS = 30;
 const PREDICT_EVERY_MS = 200;
 const MIN_HAND_FRAMES = 5;
 const HAND_LOST_GRACE_MS = 400; // ignore brief tracking dropouts so the preview doesn't flicker
+// Handshape-change guard: if the fingers change (e.g. A → a finger raised) for this many frames in a row,
+// the old frames are dropped and the result is cleared, so the model can't keep passing on a stale window.
+const POSE_CHANGE_FRAMES = 4;
+const KEEP_AFTER_CHANGE_MS = 150;
+
+// [PIP, TIP] landmark indices for index, middle, ring, pinky. (Thumb is too noisy to track this way.)
+const FINGERS: [number, number][] = [
+  [6, 8],
+  [10, 12],
+  [14, 16],
+  [18, 20],
+];
+
+type Point = { x: number; y: number };
+
+/** Extended (true) / curled (false) per finger. Uses hysteresis around the previous state so a
+ *  half-bent finger (C, E, O) doesn't flicker between states. */
+function fingerStates(hand: Point[], aspect: number, prev: boolean[] | null): boolean[] {
+  const dist = (a: Point, b: Point) => Math.hypot((a.x - b.x) * aspect, a.y - b.y);
+  const wrist = hand[0];
+  return FINGERS.map(([pip, tip], i) => {
+    const ratio = dist(wrist, hand[tip]) / Math.max(dist(wrist, hand[pip]), 1e-6);
+    // Measured on the A–Y reference photos: straight fingers ≈ 1.25–1.45, curled ≤ 1.0, half-bent (O) ≈ 1.05–1.13.
+    if (ratio > 1.2) return true;
+    if (ratio < 1.0) return false;
+    return prev ? prev[i] : ratio >= 1.1;
+  });
+}
+
+const sameStates = (a: boolean[], b: boolean[]) => a.every((v, i) => v === b[i]);
 
 export type Facing = 'user' | 'environment';
 
@@ -106,6 +136,9 @@ export function usePractice(letter: string) {
   const lastUiRef = useRef(0);
   const lastHandSeenRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const poseRef = useRef<boolean[] | null>(null); // current stable handshape
+  const poseChangeCountRef = useRef(0);
+  const generationRef = useRef(0); // bumped on a handshape change; older results are ignored
 
   const [camera, setCamera] = useState<CameraState>('off');
   const [facing, setFacing] = useState<Facing>(loadFacing);
@@ -128,6 +161,8 @@ export function usePractice(letter: string) {
 
   useEffect(() => {
     bufferRef.current = [];
+    poseRef.current = null;
+    generationRef.current += 1;
     setLive({ hand: false, handCount: 0, fps: 0, predictions: [], modelVersion: null });
     setRecognition('waiting');
     setRecognitionError('');
@@ -218,6 +253,7 @@ export function usePractice(letter: string) {
         const sendRecognition = async (frames: Frame[]) => {
           if (inFlightRef.current) return;
           inFlightRef.current = true;
+          const generation = generationRef.current;
           lastSentRef.current = performance.now();
           setRecognition('loading');
           const controller = new AbortController();
@@ -227,7 +263,7 @@ export function usePractice(letter: string) {
               { frame_size: { width: aspectRef.current, height: 1 }, frames },
               controller.signal,
             );
-            if (cancelled) return;
+            if (cancelled || generation !== generationRef.current) return;
             setLive((current) => ({
               ...current,
               predictions: result.predictions,
@@ -285,6 +321,28 @@ export function usePractice(letter: string) {
 
           if (result.landmarks.length > 0) lastHandSeenRef.current = timestampMs;
 
+          // Detect a handshape change mid-hold.
+          const hand = result.landmarks[0];
+          if (!hand) {
+            if (timestampMs - lastHandSeenRef.current >= HAND_LOST_GRACE_MS) poseRef.current = null;
+          } else {
+            const states = fingerStates(hand, aspectRef.current, poseRef.current);
+            if (!poseRef.current) {
+              poseRef.current = states;
+              poseChangeCountRef.current = 0;
+            } else if (sameStates(states, poseRef.current)) {
+              poseChangeCountRef.current = 0;
+            } else if (++poseChangeCountRef.current >= POSE_CHANGE_FRAMES) {
+              poseRef.current = states;
+              poseChangeCountRef.current = 0;
+              generationRef.current += 1;
+              abortRef.current?.abort();
+              bufferRef.current = frames.filter((f) => timestampMs - f.t_ms <= KEEP_AFTER_CHANGE_MS);
+              lastSentRef.current = timestampMs;
+              setLive((current) => ({ ...current, predictions: [], modelVersion: null }));
+            }
+          }
+
           if (timestampMs - lastUiRef.current > 100) {
             lastUiRef.current = timestampMs;
             const hasHand = timestampMs - lastHandSeenRef.current < HAND_LOST_GRACE_MS;
@@ -297,13 +355,13 @@ export function usePractice(letter: string) {
             }));
           }
 
-          const handFrames = frames.filter((frame) => frame.hands.length > 0).length;
+          const handFrames = bufferRef.current.filter((frame) => frame.hands.length > 0).length;
           if (
             handFrames >= MIN_HAND_FRAMES &&
             !inFlightRef.current &&
             timestampMs - lastSentRef.current >= PREDICT_EVERY_MS
           ) {
-            void sendRecognition([...frames]);
+            void sendRecognition([...bufferRef.current]);
           }
         };
         loop();

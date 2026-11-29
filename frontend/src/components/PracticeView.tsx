@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Lesson } from '../data/lessons';
 import { usePractice } from '../lib/usePractice';
 
 // Auto-accept: the model must see the lesson's letter this many times
 // (one prediction every ~200 ms, so 12 ≈ holding the sign for about 2.5 seconds).
 const REQUIRED_STREAK = 12;
-const MIN_CONFIDENCE = 0.5; // lower = more sensitive (backend default is 0.7)
-const MISS_PENALTY = 2; // a wrong prediction takes this much off the hold instead of resetting it
+const MIN_CONFIDENCE = 0.85; // the bar only moves when the model is at least this sure of the right letter
+const MISS_PENALTY = 3; // a single wrong prediction takes this much off the hold
+const MAX_MISSES = 2; // this many wrong predictions in a row resets the hold to 0
 
 interface Props {
   lesson: Lesson;
@@ -35,21 +36,34 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
   const isCompleted = lesson.letter === completedLetter;
 
   const [streak, setStreak] = useState(0);
+  const missesRef = useRef(0);
 
   // Reset when switching letters.
-  useEffect(() => setStreak(0), [lesson.letter]);
+  useEffect(() => {
+    setStreak(0);
+    missesRef.current = 0;
+  }, [lesson.letter]);
 
-  // Build up the hold with correct predictions. A wrong prediction only knocks it back a little
-  // (so one shaky frame doesn't ruin a long hold); losing the hand resets it.
+  // Build up the hold with correct predictions. One shaky wrong prediction only knocks it back;
+  // wrong predictions in a row, a handshape change (predictions cleared), or losing the hand reset it.
   useEffect(() => {
     if (isCompleted) return;
     const top = live.predictions[0];
     if (!top) {
+      missesRef.current = 0;
       setStreak(0);
       return;
     }
-    const correct = top.label === lesson.letter && top.confidence >= MIN_CONFIDENCE;
-    setStreak((s) => (correct ? s + 1 : Math.max(0, s - MISS_PENALTY)));
+    const rightLetter = top.label === lesson.letter;
+    // Right letter but not sure enough yet: hold the bar where it is (no progress, no penalty).
+    if (rightLetter && top.confidence < MIN_CONFIDENCE) return;
+    if (rightLetter) {
+      missesRef.current = 0;
+      setStreak((s) => s + 1);
+    } else {
+      missesRef.current += 1;
+      setStreak((s) => (missesRef.current >= MAX_MISSES ? 0 : Math.max(0, s - MISS_PENALTY)));
+    }
   }, [live.predictions, lesson.letter, isCompleted]);
 
   // Accept automatically once the sign has been held long enough.
