@@ -27,5 +27,7 @@ def get_db() -> Iterator[Session]:
 def init_db() -> None:
     """Create missing tables. Prototype only; swap for migrations if the schema starts changing."""
     import src.modules.users.users_model  # noqa: F401  (registers the model on Base)
+    import src.modules.lessons.lessons_model  # noqa: F401  (registers the model on Base)
+    import src.modules.progress.progress_model  # noqa: F401  (registers the model on Base)
 
     Base.metadata.create_all(bind=engine)

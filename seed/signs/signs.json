@@ -1,1 +1,392 @@
-[]
+[
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "A",
+    "meaning_en": "Letter A",
+    "motion_type": "static",
+    "demo_media_url": "/reference/A.jpg",
+    "tip": null,
+    "order_index": 1,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with the palm facing forward.",
+      "Close all four fingers into a relaxed fist against your palm.",
+      "Keep your thumb resting straight along the side of your index finger."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "B",
+    "meaning_en": "Letter B",
+    "motion_type": "static",
+    "demo_media_url": "/reference/B.jpg",
+    "tip": null,
+    "order_index": 2,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Extend all four fingers straight up and press them together.",
+      "Fold your thumb neatly across the center of your palm."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "C",
+    "meaning_en": "Letter C",
+    "motion_type": "static",
+    "demo_media_url": "/reference/C.jpg",
+    "tip": null,
+    "order_index": 3,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing to the side.",
+      "Curve all four fingers together into a half-circle.",
+      "Curve your thumb downward to match the fingers, forming a C shape."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "D",
+    "meaning_en": "Letter D",
+    "motion_type": "static",
+    "demo_media_url": "/reference/D.jpg",
+    "tip": null,
+    "order_index": 4,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Point your index finger straight up toward the ceiling.",
+      "Curve your middle, ring, and pinky fingers down to touch the tip of your thumb."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "E",
+    "meaning_en": "Letter E",
+    "motion_type": "static",
+    "demo_media_url": "/reference/E.jpg",
+    "tip": null,
+    "order_index": 5,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Curl all four fingers downward so your fingertips rest near the top of your palm.",
+      "Tuck your thumb horizontally across your palm underneath your curled fingers."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "F",
+    "meaning_en": "Letter F",
+    "motion_type": "static",
+    "demo_media_url": "/reference/F.jpg",
+    "tip": null,
+    "order_index": 6,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Touch the tip of your index finger to the tip of your thumb to form a circle.",
+      "Extend your middle, ring, and pinky fingers straight up and slightly apart."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "G",
+    "meaning_en": "Letter G",
+    "motion_type": "static",
+    "demo_media_url": "/reference/G.jpg",
+    "tip": null,
+    "order_index": 7,
+    "review_status": "draft",
+    "steps": [
+      "Turn your dominant hand sideways so the back of your hand faces forward.",
+      "Point your index finger and thumb horizontally to the side, parallel to each other.",
+      "Curl your middle, ring, and pinky fingers tightly into your palm."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "H",
+    "meaning_en": "Letter H",
+    "motion_type": "static",
+    "demo_media_url": "/reference/H.jpg",
+    "tip": null,
+    "order_index": 8,
+    "review_status": "draft",
+    "steps": [
+      "Turn your dominant hand sideways with your palm facing toward your body.",
+      "Extend both your index and middle fingers horizontally together.",
+      "Fold your ring and pinky fingers into your palm and rest your thumb over them."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "I",
+    "meaning_en": "Letter I",
+    "motion_type": "static",
+    "demo_media_url": "/reference/I.jpg",
+    "tip": null,
+    "order_index": 9,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Extend your pinky finger straight up.",
+      "Curl your index, middle, and ring fingers into your palm and rest your thumb across them."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "J",
+    "meaning_en": "Letter J",
+    "motion_type": "dynamic",
+    "demo_media_url": "/reference/J.jpg",
+    "tip": null,
+    "order_index": 10,
+    "review_status": "draft",
+    "steps": [
+      "Start with the handshape for the letter I, with your pinky pointing up.",
+      "Trace a J shape in the air by scooping your pinky downward and curving up toward your body.",
+      "Finish the motion with your palm facing toward you."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "K",
+    "meaning_en": "Letter K",
+    "motion_type": "static",
+    "demo_media_url": "/reference/K.jpg",
+    "tip": null,
+    "order_index": 11,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Point your index finger straight up and angle your middle finger slightly forward.",
+      "Place the tip of your thumb against the middle joint of your middle finger, while curling your ring and pinky fingers down."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "L",
+    "meaning_en": "Letter L",
+    "motion_type": "static",
+    "demo_media_url": "/reference/L.jpg",
+    "tip": null,
+    "order_index": 12,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Point your index finger straight up and extend your thumb outward to form an L shape.",
+      "Curl your middle, ring, and pinky fingers tightly into your palm."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "M",
+    "meaning_en": "Letter M",
+    "motion_type": "static",
+    "demo_media_url": "/reference/M.jpg",
+    "tip": null,
+    "order_index": 13,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Tuck your thumb across your palm toward the base of your pinky.",
+      "Fold your index, middle, and ring fingers down over your thumb, keeping your pinky tucked underneath."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "N",
+    "meaning_en": "Letter N",
+    "motion_type": "static",
+    "demo_media_url": "/reference/N.jpg",
+    "tip": null,
+    "order_index": 14,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Tuck your thumb across your palm toward the base of your ring finger.",
+      "Fold your index and middle fingers down over your thumb, keeping your ring and pinky fingers curled into your palm."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "O",
+    "meaning_en": "Letter O",
+    "motion_type": "static",
+    "demo_media_url": "/reference/O.jpg",
+    "tip": null,
+    "order_index": 15,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing slightly to the side.",
+      "Curve all four fingers forward so their tips touch the tip of your thumb.",
+      "Keep the fingers together to form a round O shape."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "P",
+    "meaning_en": "Letter P",
+    "motion_type": "static",
+    "demo_media_url": "/reference/P.jpg",
+    "tip": null,
+    "order_index": 16,
+    "review_status": "draft",
+    "steps": [
+      "Form the handshape for the letter K.",
+      "Tilt your wrist downward so your index finger points forward and your middle finger points straight down.",
+      "Keep your thumb pressed against the middle joint of your middle finger."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "Q",
+    "meaning_en": "Letter Q",
+    "motion_type": "static",
+    "demo_media_url": "/reference/Q.jpg",
+    "tip": null,
+    "order_index": 17,
+    "review_status": "draft",
+    "steps": [
+      "Form the handshape for the letter G.",
+      "Tilt your wrist downward so both your index finger and thumb point straight toward the floor.",
+      "Keep your remaining three fingers curled tightly into your palm."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "R",
+    "meaning_en": "Letter R",
+    "motion_type": "static",
+    "demo_media_url": "/reference/R.jpg",
+    "tip": null,
+    "order_index": 18,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Extend your index and middle fingers straight up and cross your middle finger behind your index finger.",
+      "Curl your ring and pinky fingers into your palm and hold them down with your thumb."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "S",
+    "meaning_en": "Letter S",
+    "motion_type": "static",
+    "demo_media_url": "/reference/S.jpg",
+    "tip": null,
+    "order_index": 19,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Close all four fingers tightly into a fist.",
+      "Wrap your thumb horizontally across the front of your curled fingers."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "T",
+    "meaning_en": "Letter T",
+    "motion_type": "static",
+    "demo_media_url": "/reference/T.jpg",
+    "tip": null,
+    "order_index": 20,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Tuck your thumb between your index and middle fingers so the tip pokes out.",
+      "Curl all four fingers down into a fist around your thumb."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "U",
+    "meaning_en": "Letter U",
+    "motion_type": "static",
+    "demo_media_url": "/reference/U.jpg",
+    "tip": null,
+    "order_index": 21,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Extend your index and middle fingers straight up and press them together.",
+      "Curl your ring and pinky fingers into your palm and rest your thumb across them."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "V",
+    "meaning_en": "Letter V",
+    "motion_type": "static",
+    "demo_media_url": "/reference/V.jpg",
+    "tip": null,
+    "order_index": 22,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Extend your index and middle fingers straight up and spread them apart into a V shape.",
+      "Curl your ring and pinky fingers into your palm and rest your thumb across them."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "W",
+    "meaning_en": "Letter W",
+    "motion_type": "static",
+    "demo_media_url": "/reference/W.jpg",
+    "tip": null,
+    "order_index": 23,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Extend your index, middle, and ring fingers straight up and spread them slightly apart.",
+      "Curl your pinky finger into your palm and hold it down with the tip of your thumb."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "X",
+    "meaning_en": "Letter X",
+    "motion_type": "static",
+    "demo_media_url": "/reference/X.jpg",
+    "tip": null,
+    "order_index": 24,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Raise your index finger and bend it at the middle joint into a hook shape.",
+      "Curl your middle, ring, and pinky fingers into your palm and rest your thumb against them."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "Y",
+    "meaning_en": "Letter Y",
+    "motion_type": "static",
+    "demo_media_url": "/reference/Y.jpg",
+    "tip": null,
+    "order_index": 25,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your palm facing forward.",
+      "Extend your thumb and pinky finger outward while keeping the middle three fingers curled into your palm.",
+      "Keep your wrist straight and relaxed."
+    ]
+  },
+  {
+    "lesson": "FSL Alphabet",
+    "gloss": "Z",
+    "meaning_en": "Letter Z",
+    "motion_type": "dynamic",
+    "demo_media_url": "/reference/Z.jpg",
+    "tip": null,
+    "order_index": 26,
+    "review_status": "draft",
+    "steps": [
+      "Hold your dominant hand upright with your index finger pointing straight up and other fingers curled in.",
+      "Draw a Z shape in the air with your index fingertip moving horizontally, diagonally down, and horizontally again.",
+      "Keep your palm facing forward throughout the movement."
+    ]
+  }
+]

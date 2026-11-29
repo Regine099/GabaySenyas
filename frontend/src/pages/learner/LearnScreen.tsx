@@ -2,33 +2,40 @@ import Header from '../../components/Header';
 import Sidebar from '../../components/Sidebar';
 import LessonView from '../../components/LessonView';
 import PracticeView from '../../components/PracticeView';
-import { LESSONS } from '../../data/lessons';
-import { loadCompleted, saveCompleted } from '../../lib/progress';
-import { useCallback, useState } from 'react';
+import type { Lesson } from '../../data/lessons';
+import { useCourse } from '../../lib/useCourse';
+import { useState } from 'react';
 
 type Tab = 'lesson' | 'practice';
 
 export default function App() {
-  const [completed, setCompleted] = useState<string[]>(loadCompleted);
+  const { lessons, completed, markCompleted, loading, error } = useCourse();
+  if (loading || error) {
+    return (
+      <div className="grid min-h-screen place-items-center p-6 text-center font-bold text-muted">
+        {error || 'Loading lessons…'}
+      </div>
+    );
+  }
+  return <LearnContent lessons={lessons} completed={completed} markCompleted={markCompleted} />;
+}
+
+interface ContentProps {
+  lessons: Lesson[];
+  completed: string[];
+  markCompleted: (letter: string) => void;
+}
+
+function LearnContent({ lessons: LESSONS, completed, markCompleted }: ContentProps) {
   // ?letter=G (from "Continue" on My courses) opens that letter, if it's unlocked.
   const [index, setIndex] = useState(() => {
     const wanted = new URLSearchParams(window.location.search).get('letter')?.toUpperCase();
     const i = LESSONS.findIndex((l) => l.letter === wanted);
-    const done = loadCompleted();
-    return i > 0 && done.includes(LESSONS[i - 1].letter) ? i : 0;
+    return i > 0 && completed.includes(LESSONS[i - 1].letter) ? i : 0;
   });
   const [tab, setTab] = useState<Tab>(new URLSearchParams(window.location.search).has('mock') ? 'practice' : 'lesson');
 
   const lesson = LESSONS[index];
-
-  const markCompleted = useCallback((letter: string) => {
-    setCompleted((prev) => {
-      if (prev.includes(letter)) return prev;
-      const next = [...prev, letter];
-      saveCompleted(next);
-      return next;
-    });
-  }, []);
 
   // A letter unlocks only after the previous letter is completed (A is always open).
   const isUnlocked = (i: number) => i === 0 || completed.includes(LESSONS[i - 1].letter);
@@ -39,8 +46,9 @@ export default function App() {
     setIndex(i);
     setTab('lesson');
   };
-return (
-<div className="flex min-h-screen flex-col">
+
+  return (
+    <div className="flex min-h-screen flex-col">
       <Header backTo="/home" completed={completed.length} total={LESSONS.length} />
       <div className="flex flex-1 flex-col lg:flex-row">
         <Sidebar
@@ -117,5 +125,5 @@ return (
         </main>
       </div>
     </div>
-    );
+  );
 }

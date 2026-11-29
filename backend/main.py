@@ -11,6 +11,8 @@ from src.core.database import init_db
 from src.core.errors import register_error_handlers
 from src.modules.auth.auth_router import router as auth_router
 from src.modules.users.users_router import router as users_router
+from src.modules.lessons.lessons_router import router as lessons_router
+from src.modules.progress.progress_router import router as progress_router
 
 
 @asynccontextmanager
@@ -24,6 +26,8 @@ register_error_handlers(app)
 
 app.include_router(auth_router)
 app.include_router(users_router)
+app.include_router(lessons_router)
+app.include_router(progress_router)
 
 if settings.dev_recognition:
     from src.modules.recognition.dev_routes import router as dev_recognition_router

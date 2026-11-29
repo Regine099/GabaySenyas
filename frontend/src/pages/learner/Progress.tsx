@@ -1,7 +1,5 @@
-import { useState } from 'react';
 import Header from '../../components/Header';
-import { LESSONS } from '../../data/lessons';
-import { loadCompleted } from '../../lib/progress';
+import { useCourse } from '../../lib/useCourse';
 
 type Result = { label: string; className: string };
 
@@ -9,9 +7,18 @@ const COMPLETED: Result = { label: 'Completed', className: 'bg-[#dcf5e6] text-[#
 const NO_DATA: Result = { label: 'No data', className: 'bg-[#d92d20] text-white' };
 
 export default function Progress() {
-  const [completed] = useState<string[]>(loadCompleted);
+  const { lessons: LESSONS, completed, loading, error } = useCourse();
+
+  if (loading || error) {
+    return (
+      <div className="grid min-h-screen place-items-center p-6 text-center font-bold text-muted">
+        {error || 'Loading your progress…'}
+      </div>
+    );
+  }
+
   const total = LESSONS.length;
-  const beginnerPct = Math.round((completed.length / total) * 100);
+  const beginnerPct = total ? Math.round((completed.length / total) * 100) : 0;
 
   const levels = [
     { name: 'Beginner', sub: 'The FSL alphabet, A–Z', pct: beginnerPct },
