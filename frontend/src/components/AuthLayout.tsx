@@ -1,7 +1,7 @@
 // Shared layout and form pieces for the Sign in and Create account pages.
 // Uses the same palette, type scale, and button shapes as the Landing page.
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import SiteHeader from './SiteHeader';
 
 const FOCUS =
   '[&_:is(a,button,input):focus-visible]:outline [&_:is(a,button,input):focus-visible]:outline-[3px] [&_:is(a,button,input):focus-visible]:outline-offset-2 [&_:is(a,button,input):focus-visible]:outline-[#079a9f]';
@@ -26,55 +26,52 @@ interface LayoutProps {
 
 export default function AuthLayout({ eyebrow, headline, points, title, subtitle, children }: LayoutProps) {
   return (
-    <div className={`grid min-h-screen min-w-[320px] bg-white text-[#082d5b] antialiased lg:grid-cols-2 ${FOCUS}`}>
-      {/* brand panel */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#082d5b] p-12 text-white lg:flex">
-        <div aria-hidden="true" className="absolute -right-24 -top-24 size-80 rounded-full bg-[#079a9f]/20" />
-        <div aria-hidden="true" className="absolute -bottom-32 -left-16 size-96 rounded-full bg-white/[0.04]" />
+    <div className={`flex min-h-screen min-w-[320px] flex-col bg-[#f5fbfb] text-[#082d5b] antialiased ${FOCUS}`}>
+      <SiteHeader />
 
-        <Link to="/" aria-label="GabaySenyas home" className="relative w-fit rounded-xl bg-white px-4 py-2">
-          <img className="block h-12 w-auto" src="/logo.png" alt="GabaySenyas" />
-        </Link>
+      <div className="mx-auto grid w-full max-w-6xl flex-1 items-stretch gap-8 px-5 py-10 sm:px-8 sm:py-14 lg:grid-cols-[1fr_minmax(0,34rem)] lg:gap-10">
+        {/* brand panel */}
+        <aside className="relative hidden flex-col justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-[#082d5b] via-[#0a3d6e] to-[#07858a] p-10 text-white shadow-sm lg:flex xl:p-12">
+          {/* dot grid, fading out toward the bottom-left */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.14)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom_left,black,transparent_70%)]"
+          />
 
-        <div className="relative max-w-md">
-          <p className="text-sm font-extrabold uppercase tracking-[0.14em] text-[#5dd9d3]">{eyebrow}</p>
-          <h1 className="mt-3 text-4xl font-extrabold leading-tight tracking-tight">{headline}</h1>
-          <div className="mt-8 flex flex-col gap-3">
-            {points.map((p) => (
-              <div className="flex items-center gap-3 rounded-xl bg-white/[0.08] px-5 py-4 font-semibold" key={p}>
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#079a9f]">
-                  <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="m5 12 4 4L19 6" />
-                  </svg>
-                </span>
-                <span>{p}</span>
-              </div>
-            ))}
+          <div className="relative">
+            <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-xs font-extrabold uppercase tracking-[0.14em] text-[#5dd9d3] ring-1 ring-white/15">
+              {eyebrow}
+            </span>
+            <h1 className="mt-5 max-w-md text-4xl font-extrabold leading-tight tracking-tight">{headline}</h1>
+            <div className="mt-6 h-1 w-14 rounded-full bg-[#f8b934]" />
+
+            <ul className="mt-8 flex max-w-md flex-col gap-4">
+              {points.map((p) => (
+                <li className="flex items-center gap-3 font-semibold text-white/90" key={p}>
+                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/15 text-[#5dd9d3]">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m5 12 4 4L19 6" />
+                    </svg>
+                  </span>
+                  <span>{p}</span>
+                </li>
+              ))}
+            </ul>
+
+            <p className="mt-10 text-sm text-white/60">Guiding every sign. Building every connection.</p>
           </div>
-        </div>
+        </aside>
 
-        <p className="relative text-sm text-white/60">Guiding every sign. Building every connection.</p>
-      </aside>
-
-      {/* form panel */}
-      <main className="flex flex-col bg-white">
-        <div className="flex items-center justify-between px-5 py-4 sm:px-8 lg:justify-end">
-          <Link to="/" aria-label="GabaySenyas home" className="lg:hidden">
-            <img className="block h-12 w-auto" src="/logo.png" alt="GabaySenyas" />
-          </Link>
-          <Link to="/" className="rounded-lg text-sm font-bold text-[#526a80] hover:text-[#079a9f]">
-            ← Back to home
-          </Link>
-        </div>
-
-        <div className="flex flex-1 items-center justify-center px-5 pb-12 sm:px-8">
-          <div className="w-full max-w-md">
-            <h2 className="text-3xl font-extrabold tracking-tight">{title}</h2>
+        {/* form card */}
+        <main className="mx-auto flex w-full max-w-xl lg:max-w-none">
+          <div className="flex w-full flex-col justify-center rounded-3xl border border-[#dce9ea] bg-white p-6 shadow-[0_10px_30px_-12px_rgba(8,45,91,0.18)] sm:p-10">
+            <p className="text-sm font-extrabold uppercase tracking-[0.14em] text-[#079a9f] lg:hidden">{eyebrow}</p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight lg:mt-0">{title}</h2>
             <p className="mt-2 text-[#60768a]">{subtitle}</p>
             {children}
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 interface Props {
   letters: string[];
   activeIndex: number;
@@ -7,18 +9,34 @@ interface Props {
 }
 
 export default function Sidebar({ letters, activeIndex, completed, isUnlocked, onSelect }: Props) {
-  return (
-    <aside className="w-[230px] shrink-0 border-r border-line bg-white p-5">
-      <p className="text-[11px] font-bold uppercase tracking-widest text-teal-brand">Beginner course</p>
-      <h2 className="mt-1 text-xl font-extrabold text-navy-900">The FSL Alphabet</h2>
-      <p className="mt-1 text-sm leading-snug text-muted">Learn each handshape, then practice it with your camera.</p>
+  const stripRef = useRef<HTMLDivElement>(null);
 
-      <div className="mt-6 flex items-center justify-between text-sm font-bold">
+  // On phones the letters are a horizontal strip: keep the active letter centered in view.
+  // Scrolls only the strip (not the page), and does nothing on desktop where the grid doesn't scroll.
+  useEffect(() => {
+    const strip = stripRef.current;
+    const btn = strip?.children[activeIndex] as HTMLElement | undefined;
+    if (!strip || !btn || strip.scrollWidth <= strip.clientWidth) return;
+    strip.scrollTo({ left: btn.offsetLeft - strip.clientWidth / 2 + btn.offsetWidth / 2, behavior: 'smooth' });
+  }, [activeIndex]);
+
+  return (
+    <aside className="w-full shrink-0 border-b border-line bg-white px-4 py-3 lg:w-[230px] lg:border-b-0 lg:border-r lg:p-5">
+      <p className="text-[11px] font-bold uppercase tracking-widest text-teal-brand">Beginner course</p>
+      <h2 className="mt-1 text-lg font-extrabold text-navy-900 lg:text-xl">The FSL Alphabet</h2>
+      <p className="mt-1 hidden text-sm leading-snug text-muted lg:block">
+        Learn each handshape, then practice it with your camera.
+      </p>
+
+      <div className="mt-3 hidden items-center justify-between text-sm font-bold lg:mt-6 lg:flex">
         <span>{letters.length} letter lessons</span>
         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">Basics</span>
       </div>
 
-      <div className="mt-3 grid grid-cols-5 gap-2">
+      <div
+        ref={stripRef}
+        className="relative -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] lg:mx-0 lg:mt-3 lg:grid lg:grid-cols-5 lg:overflow-visible lg:p-0 [&::-webkit-scrollbar]:hidden"
+      >
         {letters.map((letter, i) => {
           const active = i === activeIndex;
           const done = completed.includes(letter);
@@ -33,7 +51,7 @@ export default function Sidebar({ letters, activeIndex, completed, isUnlocked, o
               aria-label={`Letter ${letter}${done ? ', completed' : locked ? ', locked' : ''}`}
               aria-current={active ? 'true' : undefined}
               className={[
-                'relative grid h-9 w-9 place-items-center rounded-lg border text-sm font-bold transition',
+                'relative grid h-10 w-10 shrink-0 place-items-center rounded-lg border text-sm font-bold transition lg:h-9 lg:w-9',
                 active
                   ? 'border-navy-900 bg-navy-900 text-white'
                   : done
@@ -60,7 +78,7 @@ export default function Sidebar({ letters, activeIndex, completed, isUnlocked, o
         })}
       </div>
 
-      <div className="mt-6 flex gap-2 rounded-xl bg-teal-soft p-3 text-xs leading-snug text-muted">
+      <div className="mt-6 hidden gap-2 rounded-xl bg-teal-soft p-3 text-xs leading-snug text-muted lg:flex">
         <span aria-hidden className="font-bold text-teal-brand">ⓘ</span>
         <span>Letter samples come from the collected FSL alphabet dataset and may vary in lighting and skin tone.</span>
       </div>

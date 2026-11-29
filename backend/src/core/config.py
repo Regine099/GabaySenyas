@@ -20,6 +20,7 @@ def _bool(name: str, default: bool = False) -> bool:
 class Settings:
     database_url: str = os.getenv("DATABASE_URL", "sqlite:///./gabaysenyas.db")
     jwt_secret: str = os.getenv("JWT_SECRET", "change-me")
+    jwt_expire_minutes: int = int(os.getenv("JWT_EXPIRE_MINUTES", str(60 * 24 * 7)))
     model_path: str = os.getenv("MODEL_PATH", "../ml/models/current")
     store_landmarks: bool = _bool("STORE_LANDMARKS", False)
     rating_correct_min: float = float(os.getenv("RATING_CORRECT_MIN", "80"))

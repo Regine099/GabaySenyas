@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Lesson } from '../data/lessons';
 import { usePractice } from '../lib/usePractice';
 
 // Auto-accept: the model must see the lesson's letter this many times
 // (one prediction every ~200 ms, so 12 ≈ holding the sign for about 2.5 seconds).
 const REQUIRED_STREAK = 12;
-const MIN_CONFIDENCE = 0.5; // lower = more sensitive (backend default is 0.7)
-const MISS_PENALTY = 2; // a wrong prediction takes this much off the hold instead of resetting it
+const MIN_CONFIDENCE = 0.85; // the bar only moves when the model is at least this sure of the right letter
+const MISS_PENALTY = 3; // a single wrong prediction takes this much off the hold
+const MAX_MISSES = 2; // this many wrong predictions in a row resets the hold to 0
 
 interface Props {
   lesson: Lesson;
@@ -14,29 +15,55 @@ interface Props {
 }
 
 export default function PracticeView({ lesson, onCompleted }: Props) {
-  const { videoRef, canvasRef, camera, tracker, trackerError, recognition, recognitionError, live, enable } =
-    usePractice(lesson.letter);
+  const {
+    videoRef,
+    canvasRef,
+    camera,
+    tracker,
+    trackerError,
+    recognition,
+    recognitionError,
+    live,
+    enable,
+    facing,
+    mirrored,
+    canSwitch,
+    switchCamera,
+  } = usePractice(lesson.letter);
   const [imgOk, setImgOk] = useState(true);
   const [completedLetter, setCompletedLetter] = useState<string | null>(null);
   const cameraOn = camera === 'on';
   const isCompleted = lesson.letter === completedLetter;
 
   const [streak, setStreak] = useState(0);
+  const missesRef = useRef(0);
 
   // Reset when switching letters.
-  useEffect(() => setStreak(0), [lesson.letter]);
+  useEffect(() => {
+    setStreak(0);
+    missesRef.current = 0;
+  }, [lesson.letter]);
 
-  // Build up the hold with correct predictions. A wrong prediction only knocks it back a little
-  // (so one shaky frame doesn't ruin a long hold); losing the hand resets it.
+  // Build up the hold with correct predictions. One shaky wrong prediction only knocks it back;
+  // wrong predictions in a row, a handshape change (predictions cleared), or losing the hand reset it.
   useEffect(() => {
     if (isCompleted) return;
     const top = live.predictions[0];
     if (!top) {
+      missesRef.current = 0;
       setStreak(0);
       return;
     }
-    const correct = top.label === lesson.letter && top.confidence >= MIN_CONFIDENCE;
-    setStreak((s) => (correct ? s + 1 : Math.max(0, s - MISS_PENALTY)));
+    const rightLetter = top.label === lesson.letter;
+    // Right letter but not sure enough yet: hold the bar where it is (no progress, no penalty).
+    if (rightLetter && top.confidence < MIN_CONFIDENCE) return;
+    if (rightLetter) {
+      missesRef.current = 0;
+      setStreak((s) => s + 1);
+    } else {
+      missesRef.current += 1;
+      setStreak((s) => (missesRef.current >= MAX_MISSES ? 0 : Math.max(0, s - MISS_PENALTY)));
+    }
   }, [live.predictions, lesson.letter, isCompleted]);
 
   // Accept automatically once the sign has been held long enough.
@@ -53,28 +80,52 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
     <div className="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
       {/* Camera panel */}
       <section className="overflow-hidden rounded-2xl bg-navy-900 text-white shadow">
-        <div className="flex items-center justify-between bg-navy-800 px-5 py-3">
-          <div>
+        <div className="flex items-center justify-between bg-navy-800 px-4 py-3 sm:px-5">
+          <div className="min-w-0">
             <h3 className="font-extrabold">Camera practice</h3>
-            <p className="text-xs text-slate-300">Keep your hand inside the guide</p>
+            <p className="text-xs text-slate-300">
+              {cameraOn && facing === 'environment' && !mirrored
+                ? 'Back camera · point it at the signer'
+                : 'Keep your hand inside the guide'}
+            </p>
           </div>
-          <span
-            aria-label={cameraOn ? 'Camera on' : 'Camera off'}
-            className={`h-2.5 w-2.5 rounded-full ${cameraOn ? 'bg-emerald-400' : 'bg-slate-500'}`}
-          />
+          <div className="flex shrink-0 items-center gap-3">
+            {canSwitch && (camera === 'on' || camera === 'requesting') && (
+              <button
+                type="button"
+                onClick={switchCamera}
+                disabled={camera === 'requesting'}
+                aria-label={`Switch to ${facing === 'user' ? 'back' : 'front'} camera`}
+                className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-bold hover:bg-white/20 disabled:opacity-50"
+              >
+                <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 7h-3l-2-3H9L7 7H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1Z" />
+                  <path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2" />
+                  <path d="M14.5 9.5v1.7h-1.7M9.5 16.5v-1.7h1.7" />
+                </svg>
+                {facing === 'user' ? 'Back camera' : 'Front camera'}
+              </button>
+            )}
+            <span
+              aria-label={cameraOn ? 'Camera on' : 'Camera off'}
+              className={`h-2.5 w-2.5 rounded-full ${cameraOn ? 'bg-emerald-400' : 'bg-slate-500'}`}
+            />
+          </div>
         </div>
 
-        <div className="relative aspect-[4/3] w-full bg-navy-950">
-          {/* Video and landmark layer. Mirrored so it behaves like a mirror. */}
+        {/* Portrait frame on phones (front cameras usually stream portrait there), 4:3 from sm up. */}
+        <div className="relative aspect-[3/4] max-h-[70vh] w-full bg-navy-950 sm:aspect-[4/3] sm:max-h-none">
+          {/* Video and landmark layer. The front camera is mirrored so it behaves like a mirror;
+              the back camera is shown as-is. Landmarks are always computed on the raw frame. */}
           <video
             ref={videoRef}
             muted
             playsInline
-            className={`absolute inset-0 h-full w-full -scale-x-100 object-cover ${cameraOn ? '' : 'hidden'}`}
+            className={`absolute inset-0 h-full w-full object-cover ${mirrored ? '-scale-x-100' : ''} ${cameraOn ? '' : 'hidden'}`}
           />
           <canvas
             ref={canvasRef}
-            className={`absolute inset-0 h-full w-full -scale-x-100 object-cover ${cameraOn ? '' : 'hidden'}`}
+            className={`absolute inset-0 h-full w-full object-cover ${mirrored ? '-scale-x-100' : ''} ${cameraOn ? '' : 'hidden'}`}
           />
 
           {cameraOn ? (
@@ -84,30 +135,57 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
               {tracker === 'error' && (
                 <Overlay>{trackerError || 'Could not load hand tracking.'}</Overlay>
               )}
+              {/* Phones: the status panel sits below the camera, out of view while signing,
+                  so mirror the essentials on top of the video. */}
+              {tracker === 'ready' && (
+                <div className="absolute inset-x-2 bottom-2 rounded-xl bg-navy-950/80 px-3 py-2 backdrop-blur-sm lg:hidden">
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span>
+                      {isCompleted
+                        ? `✓ “${lesson.letter}” complete!`
+                        : live.predictions[0]
+                          ? `Seeing “${live.predictions[0].label}” · ${Math.round(live.predictions[0].confidence * 100)}%`
+                          : live.hand
+                            ? 'Reading your hand…'
+                            : `Show “${lesson.letter}” inside the guide`}
+                    </span>
+                    <span>{Math.round((isCompleted ? 1 : holdProgress) * 100)}%</span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/20" aria-hidden>
+                    <div
+                      className="h-full rounded-full bg-teal-300 transition-all duration-200"
+                      style={{ width: `${(isCompleted ? 1 : holdProgress) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              )}
             </>
           ) : (
-            <div className="absolute inset-6 grid place-items-center rounded-2xl border border-dashed border-white/30 p-6 text-center">
+            <div className="absolute inset-3 grid place-items-center rounded-2xl border border-dashed border-white/30 p-4 text-center sm:inset-6 sm:p-6">
               <div>
                 <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-xl bg-white/10 text-2xl">📷</div>
                 {camera === 'denied' ? (
                   <>
                     <h4 className="text-lg font-extrabold">Camera access is blocked</h4>
                     <p className="mx-auto mt-1 max-w-xs text-sm text-slate-300">
-                      Click the camera icon in your browser's address bar, allow access, then try again.
+                      Allow camera access for this site in your browser's settings (or the camera icon in the
+                      address bar), then try again.
                     </p>
                   </>
                 ) : camera === 'error' ? (
                   <>
-                    <h4 className="text-lg font-extrabold">No camera found</h4>
+                    <h4 className="text-lg font-extrabold">Camera not available</h4>
                     <p className="mx-auto mt-1 max-w-xs text-sm text-slate-300">
-                      Connect a webcam and make sure no other app is using it, then try again.
+                      {window.isSecureContext
+                        ? 'Use a device with a camera (webcam or phone) and make sure no other app is using it, then try again.'
+                        : 'Phones only allow the camera on secure (https://) pages. Open the https:// address instead.'}
                     </p>
                   </>
                 ) : (
                   <>
                     <h4 className="text-lg font-extrabold">Turn on your camera</h4>
                     <p className="mx-auto mt-1 max-w-xs text-sm text-slate-300">
-                      Your video stays in your browser and is not uploaded.
+                      Works with a webcam or your phone's camera. Your video stays on your device and is not uploaded.
                     </p>
                   </>
                 )}
@@ -115,7 +193,7 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
                   type="button"
                   onClick={enable}
                   disabled={camera === 'requesting'}
-                  className="mt-4 rounded-lg bg-amber-brand px-5 py-2 text-sm font-extrabold text-navy-900 hover:brightness-95 disabled:opacity-60"
+                  className="mt-4 rounded-lg bg-amber-brand px-5 py-2.5 text-sm font-extrabold text-navy-900 hover:brightness-95 disabled:opacity-60"
                 >
                   {camera === 'requesting' ? 'Waiting for permission…' : camera === 'off' ? 'Enable camera' : 'Try again'}
                 </button>
@@ -127,10 +205,10 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
 
       {/* Right column */}
       <div className="flex flex-col gap-4">
-        <section className="rounded-2xl border border-line bg-white p-5">
+        <section className="rounded-2xl border border-line bg-white p-4 sm:p-5">
           <p className="text-[11px] font-bold uppercase tracking-widest text-muted">Your target</p>
           <div className="mt-3 flex items-center gap-4">
-            <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-xl bg-surface">
+            <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-surface sm:h-20 sm:w-20">
               {imgOk ? (
                 <img
                   key={lesson.letter}
@@ -150,7 +228,7 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-line bg-white p-5" aria-live="polite">
+        <section className="rounded-2xl border border-line bg-white p-4 sm:p-5" aria-live="polite">
           <h3 className="font-extrabold">Recognition preview</h3>
           <Preview
             cameraOn={cameraOn}

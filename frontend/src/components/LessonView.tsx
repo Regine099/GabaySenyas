@@ -11,17 +11,17 @@ export default function LessonView({ lesson, onContinue }: Props) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
       <section className="overflow-hidden rounded-2xl border border-line bg-white">
-        <div className="flex items-center justify-between px-5 py-4">
-          <div>
+        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4">
+          <div className="min-w-0">
             <h3 className="font-extrabold">Reference handshape</h3>
             <p className="text-xs text-muted">Sample from the collected dataset</p>
           </div>
-          <span className="rounded-full bg-teal-soft px-3 py-1 text-xs font-bold text-teal-brand">
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-teal-soft px-3 py-1 text-xs font-bold text-teal-brand">
             {lesson.type === 'dynamic' ? 'Dynamic sign' : 'Static handshape'}
           </span>
         </div>
-        <div className="relative grid min-h-[260px] place-items-center bg-surface p-6">
-          <span className="absolute left-8 top-8 grid h-12 w-12 place-items-center rounded-xl bg-white text-xl font-extrabold shadow">
+        <div className="relative grid min-h-[220px] place-items-center bg-surface p-4 sm:min-h-[260px] sm:p-6">
+          <span className="absolute left-3 top-3 grid h-10 w-10 place-items-center rounded-xl bg-white text-lg font-extrabold shadow sm:left-8 sm:top-8 sm:h-12 sm:w-12 sm:text-xl">
             {lesson.letter}
           </span>
           {imgOk ? (
@@ -30,7 +30,7 @@ export default function LessonView({ lesson, onContinue }: Props) {
               src={lesson.image}
               alt={`Reference handshape for the letter ${lesson.letter}`}
               onError={() => setImgOk(false)}
-              className="max-h-72 rounded-xl object-contain shadow-lg"
+              className="max-h-64 max-w-full rounded-xl object-contain shadow-lg sm:max-h-72"
             />
           ) : (
             <p className="max-w-xs text-center text-sm text-muted">
@@ -72,7 +72,7 @@ export default function LessonView({ lesson, onContinue }: Props) {
           <button
             type="button"
             onClick={onContinue}
-            className="mt-4 rounded-lg bg-amber-brand px-4 py-2 text-sm font-extrabold text-navy-900 hover:brightness-95"
+            className="mt-4 w-full rounded-lg bg-amber-brand px-4 py-2.5 text-sm sm:w-auto sm:py-2 font-extrabold text-navy-900 hover:brightness-95"
           >
             ▷ Continue to practice
           </button>

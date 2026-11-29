@@ -9,9 +9,15 @@ import { useCallback, useState } from 'react';
 type Tab = 'lesson' | 'practice';
 
 export default function App() {
-  const [index, setIndex] = useState(0);
-  const [tab, setTab] = useState<Tab>(new URLSearchParams(window.location.search).has('mock') ? 'practice' : 'lesson');
   const [completed, setCompleted] = useState<string[]>(loadCompleted);
+  // ?letter=G (from "Continue" on My courses) opens that letter, if it's unlocked.
+  const [index, setIndex] = useState(() => {
+    const wanted = new URLSearchParams(window.location.search).get('letter')?.toUpperCase();
+    const i = LESSONS.findIndex((l) => l.letter === wanted);
+    const done = loadCompleted();
+    return i > 0 && done.includes(LESSONS[i - 1].letter) ? i : 0;
+  });
+  const [tab, setTab] = useState<Tab>(new URLSearchParams(window.location.search).has('mock') ? 'practice' : 'lesson');
 
   const lesson = LESSONS[index];
 
@@ -35,8 +41,8 @@ export default function App() {
   };
 return (
 <div className="flex min-h-screen flex-col">
-      <Header completed={completed.length} total={LESSONS.length} />
-      <div className="flex flex-1">
+      <Header backTo="/home" completed={completed.length} total={LESSONS.length} />
+      <div className="flex flex-1 flex-col lg:flex-row">
         <Sidebar
           letters={LESSONS.map((l) => l.letter)}
           activeIndex={index}
@@ -45,23 +51,23 @@ return (
           onSelect={go}
         />
 
-        <main className="flex-1 p-8">
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
           <div className="mx-auto max-w-5xl">
-            <div className="mb-6 flex items-end justify-between">
+            <div className="mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="text-sm font-bold text-teal-brand">
                   Lesson {index + 1} of {LESSONS.length}
                 </p>
-                <h1 className="text-3xl font-extrabold">Signing the letter “{lesson.letter}”</h1>
+                <h1 className="text-2xl font-extrabold sm:text-3xl">Signing the letter “{lesson.letter}”</h1>
               </div>
-              <div role="tablist" className="flex rounded-xl border border-line bg-white p-1 text-sm font-bold">
+              <div role="tablist" className="flex w-full rounded-xl border border-line bg-white p-1 text-sm font-bold sm:w-auto">
                 {(['lesson', 'practice'] as Tab[]).map((t) => (
                   <button
                     key={t}
                     role="tab"
                     aria-selected={tab === t}
                     onClick={() => setTab(t)}
-                    className={`rounded-lg px-4 py-1.5 capitalize ${tab === t ? 'bg-navy-900 text-white' : 'text-muted'}`}
+                    className={`flex-1 rounded-lg px-4 py-2 capitalize sm:flex-none sm:py-1.5 ${tab === t ? 'bg-navy-900 text-white' : 'text-muted'}`}
                   >
                     {t}
                   </button>
@@ -75,28 +81,37 @@ return (
               <PracticeView lesson={lesson} onCompleted={markCompleted} />
             )}
 
-            <div className="mt-8 flex justify-between border-t border-line pt-5">
-              <button
-                type="button"
-                disabled={index === 0}
-                onClick={() => go(index - 1)}
-                className="rounded-lg px-3 py-2 text-sm font-bold text-muted disabled:opacity-40"
-              >
-                ‹ Previous
-              </button>
-              <div className="flex items-center gap-3">
-                {nextLocked && (
-                  <span className="text-xs font-bold text-muted">Complete “{lesson.letter}” to unlock the next letter</span>
-                )}
+            <div className="mt-6 border-t border-line pt-5 sm:mt-8">
+              <div className="flex items-center justify-between gap-3">
                 <button
                   type="button"
-                  disabled={index === LESSONS.length - 1 || nextLocked}
-                  onClick={() => go(index + 1)}
-                  className="rounded-lg bg-teal-brand px-5 py-2 text-sm font-extrabold text-white hover:brightness-95 disabled:opacity-40"
+                  disabled={index === 0}
+                  onClick={() => go(index - 1)}
+                  className="whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-bold text-muted disabled:opacity-40"
                 >
-                  Next letter ›
+                  ‹ Previous
                 </button>
+                <div className="flex items-center gap-3">
+                  {nextLocked && (
+                    <span className="hidden text-xs font-bold text-muted sm:inline">
+                      Complete “{lesson.letter}” to unlock the next letter
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    disabled={index === LESSONS.length - 1 || nextLocked}
+                    onClick={() => go(index + 1)}
+                    className="whitespace-nowrap rounded-lg bg-teal-brand px-5 py-2.5 text-sm font-extrabold text-white hover:brightness-95 disabled:opacity-40"
+                  >
+                    Next letter ›
+                  </button>
+                </div>
               </div>
+              {nextLocked && (
+                <p className="mt-2 text-right text-xs font-bold text-muted sm:hidden">
+                  Complete “{lesson.letter}” to unlock the next letter
+                </p>
+              )}
             </div>
           </div>
         </main>

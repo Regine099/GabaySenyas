@@ -5,7 +5,7 @@ pydantic
 python-dotenv
 httpx
 pyjwt
-passlib[bcrypt]
+bcrypt
 python-multipart
 email-validator
 numpy
