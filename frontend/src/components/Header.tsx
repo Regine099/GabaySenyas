@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import UserMenu from './UserMenu';
 
 interface Props {
   completed: number;
@@ -25,18 +26,23 @@ export default function Header({ completed, total }: Props) {
           </span>
         )}
       </div>
-      <div className="w-56">
-        <div className="mb-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-widest text-muted">
-          <span>Course progress</span>
-          <span className="text-sm normal-case tracking-normal text-navy-900">
-            {completed}/{total}
-          </span>
+      <div className="flex items-center gap-6">
+        <div className="w-56">
+          <div className="mb-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-widest text-muted">
+            <span>Course progress</span>
+            <span className="text-sm normal-case tracking-normal text-navy-900">
+              {completed}/{total}
+            </span>
+          </div>
+          <div className="h-1.5 rounded-full bg-line" role="progressbar" aria-valuenow={completed} aria-valuemax={total}>
+            <div
+              className="h-full rounded-full bg-teal-brand transition-all"
+              style={{ width: `${(completed / total) * 100}%` }}
+            />
+          </div>
         </div>
-        <div className="h-1.5 rounded-full bg-line" role="progressbar" aria-valuenow={completed} aria-valuemax={total}>
-          <div
-            className="h-full rounded-full bg-teal-brand transition-all"
-            style={{ width: `${(completed / total) * 100}%` }}
-          />
+        <div className="border-l border-line pl-6">
+          <UserMenu />
         </div>
       </div>
     </header>

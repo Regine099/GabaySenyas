@@ -1,6 +1,9 @@
 // Register a learner account.
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { register } from '../api/auth';
+import { ApiError } from '../api/client';
+import { homePathFor, saveSession } from '../lib/session';
 import AuthLayout, {
   FormMessage,
   INPUT,
@@ -50,6 +53,7 @@ export default function Register() {
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<Message>(null);
+  const navigate = useNavigate();
 
   const strength = passwordStrength(password);
 
@@ -70,10 +74,19 @@ export default function Register() {
     setMessage(null);
     if (!validate()) return;
     setSubmitting(true);
-    // TODO: call the backend register endpoint once auth is implemented (src/api/auth.ts).
-    await new Promise((r) => setTimeout(r, 400));
-    setSubmitting(false);
-    setMessage({ tone: 'info', text: 'Creating an account will work once the backend is ready.' });
+    try {
+      const session = await register({ name: name.trim(), email: email.trim(), password });
+      saveSession(session.access_token, session.user, true);
+      navigate(homePathFor(session.user), { replace: true });
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'EMAIL_TAKEN') {
+        setErrors({ email: error.message });
+      } else {
+        const text = error instanceof ApiError ? error.message : 'Something went wrong. Please try again.';
+        setMessage({ tone: 'error', text });
+      }
+      setSubmitting(false);
+    }
   }
 
   function fieldError(field: Field) {
