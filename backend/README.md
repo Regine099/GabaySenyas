@@ -45,6 +45,7 @@ backend/
 ├── main.py
 ├── requirements.txt
 ├── .env.example
+├── scripts/     seed_content.py
 ├── tests/
 └── src/
     ├── core/        config.py, database.py, security.py
@@ -53,3 +54,4 @@ backend/
 
 Run: `uvicorn main:app --reload` from inside `backend/`.
 Tests: `pytest` from inside `backend/`.
+Seed lessons: `python -m scripts.seed_content` from inside `backend/`. Run it once on a new database, and again after editing `seed/lessons/lessons.json` or `seed/signs/signs.json`. Re-running updates existing rows instead of duplicating them.

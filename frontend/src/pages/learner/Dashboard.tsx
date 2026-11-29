@@ -1,9 +1,7 @@
 // Learner home after sign-in: welcome, "continue where you left off", and the course list.
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Header from '../../components/Header';
-import { LESSONS } from '../../data/lessons';
-import { loadCompleted } from '../../lib/progress';
+import { useCourse } from '../../lib/useCourse';
 import { getUser } from '../../lib/session';
 
 type Course = {
@@ -26,13 +24,21 @@ function LockIcon({ className = 'size-4' }: { className?: string }) {
 }
 
 export default function Dashboard() {
-  const [completed] = useState<string[]>(loadCompleted);
+  const { lessons: LESSONS, completed, loading, error } = useCourse();
   const user = getUser();
   const firstName = user?.name.trim().split(/\s+/)[0] || 'there';
 
+  if (loading || error) {
+    return (
+      <div className="grid min-h-screen place-items-center p-6 text-center font-bold text-muted">
+        {error || 'Loading your courses…'}
+      </div>
+    );
+  }
+
   const total = LESSONS.length;
   const doneCount = LESSONS.filter((l) => completed.includes(l.letter)).length;
-  const pct = Math.round((doneCount / total) * 100);
+  const pct = total ? Math.round((doneCount / total) * 100) : 0;
   // Next letter = first one not yet completed (lessons unlock in order).
   const next = LESSONS.find((l) => !completed.includes(l.letter));
   const started = doneCount > 0;
