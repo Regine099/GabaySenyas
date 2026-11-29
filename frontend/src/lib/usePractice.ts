@@ -23,6 +23,25 @@ const PREDICT_EVERY_MS = 200;
 const MIN_HAND_FRAMES = 5;
 const HAND_LOST_GRACE_MS = 400; // ignore brief tracking dropouts so the preview doesn't flicker
 
+export type Facing = 'user' | 'environment';
+
+// Which phone camera to use: 'user' = front (selfie), 'environment' = back.
+const FACING_KEY = 'gabaysenyas.cameraFacing';
+function loadFacing(): Facing {
+  try {
+    return localStorage.getItem(FACING_KEY) === 'environment' ? 'environment' : 'user';
+  } catch {
+    return 'user';
+  }
+}
+function saveFacing(facing: Facing) {
+  try {
+    localStorage.setItem(FACING_KEY, facing);
+  } catch {
+    /* storage unavailable: defaults to the front camera next time */
+  }
+}
+
 // Remember that the learner already turned the camera on, so later lessons start it automatically.
 const CAMERA_FLAG_KEY = 'gabaysenyas.cameraEnabled';
 function rememberCamera(on: boolean) {
@@ -89,6 +108,12 @@ export function usePractice(letter: string) {
   const abortRef = useRef<AbortController | null>(null);
 
   const [camera, setCamera] = useState<CameraState>('off');
+  const [facing, setFacing] = useState<Facing>(loadFacing);
+  // Mirror the preview only for a front/selfie camera; the back camera shows the scene as-is.
+  const [mirrored, setMirrored] = useState(true);
+  const [canSwitch, setCanSwitch] = useState(false);
+  // Bumped on every new stream so the tracking loop restarts when the camera is switched.
+  const [streamVersion, setStreamVersion] = useState(0);
   const [tracker, setTracker] = useState<TrackerState>('loading');
   const [trackerError, setTrackerError] = useState('');
   const [recognition, setRecognition] = useState<RecognitionState>('waiting');
@@ -118,28 +143,51 @@ export function usePractice(letter: string) {
 
   useEffect(() => stop, [stop]);
 
-  const enable = useCallback(async () => {
-    setCamera('requesting');
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access requires HTTPS or localhost.');
-      streamRef.current = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
-        audio: false,
-      });
-      setCamera('on');
-      rememberCamera(true);
-    } catch (error) {
-      const denied =
-        error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError');
-      if (denied) rememberCamera(false);
-      setCamera(denied ? 'denied' : 'error');
-    }
-  }, []);
+  const enable = useCallback(
+    async (want: Facing = facing) => {
+      setCamera('requesting');
+      // Release the current camera first: many phones can't open front and back at the same time.
+      stop();
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera access requires HTTPS or localhost.');
+        const stream = await navigator.mediaDevices.getUserMedia({
+          // `ideal` (not exact) so laptops with a single webcam still work whatever is requested.
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: { ideal: want } },
+          audio: false,
+        });
+        streamRef.current = stream;
+        const actual = stream.getVideoTracks()[0]?.getSettings().facingMode;
+        setMirrored(actual !== 'environment' && !(actual === undefined && want === 'environment'));
+        setFacing(want);
+        saveFacing(want);
+        // Device labels/counts are only reliable after permission is granted.
+        navigator.mediaDevices
+          .enumerateDevices()
+          .then((devices) => setCanSwitch(devices.filter((d) => d.kind === 'videoinput').length > 1))
+          .catch(() => setCanSwitch(false));
+        setCamera('on');
+        setStreamVersion((v) => v + 1);
+        rememberCamera(true);
+      } catch (error) {
+        const denied =
+          error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError');
+        if (denied) rememberCamera(false);
+        setCamera(denied ? 'denied' : 'error');
+      }
+    },
+    [facing, stop],
+  );
+
+  const switchCamera = useCallback(() => {
+    void enable(facing === 'user' ? 'environment' : 'user');
+  }, [enable, facing]);
 
   // Auto-start the camera if the learner enabled it before.
   useEffect(() => {
     if (cameraRemembered()) void enable();
-  }, [enable]);
+    // Run once on mount only; `enable` changes whenever the facing changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (camera !== 'on') return;
@@ -273,7 +321,22 @@ export function usePractice(letter: string) {
       abortRef.current?.abort();
       if (videoRef.current) videoRef.current.srcObject = null;
     };
-  }, [camera]);
+  }, [camera, streamVersion]);
 
-  return { videoRef, canvasRef, camera, tracker, trackerError, recognition, recognitionError, live, enable, stop };
+  return {
+    videoRef,
+    canvasRef,
+    camera,
+    tracker,
+    trackerError,
+    recognition,
+    recognitionError,
+    live,
+    enable: () => void enable(),
+    stop,
+    facing,
+    mirrored,
+    canSwitch,
+    switchCamera,
+  };
 }

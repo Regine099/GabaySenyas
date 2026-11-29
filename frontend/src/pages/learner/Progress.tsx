@@ -30,8 +30,8 @@ export default function Progress() {
     <div className="flex min-h-screen flex-col bg-surface">
       <Header completed={completed.length} total={total} />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">
-        <h1 className="mb-5 text-3xl font-extrabold tracking-tight">My Progress</h1>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+        <h1 className="mb-5 text-2xl font-extrabold tracking-tight sm:text-3xl">My Progress</h1>
 
         <section aria-label="Learning levels" className="grid gap-4 md:grid-cols-3">
           {levels.map((level) => (
@@ -53,7 +53,7 @@ export default function Progress() {
           ))}
         </section>
 
-        <section aria-labelledby="attempts-title" className="mt-5 rounded-xl border border-line bg-white px-5 pb-2 pt-4 shadow-sm">
+        <section aria-labelledby="attempts-title" className="mt-5 rounded-xl border border-line bg-white px-4 pb-2 pt-4 shadow-sm sm:px-5">
           <h2 id="attempts-title" className="mb-3 text-lg font-extrabold">Recent attempts</h2>
           <table className="w-full border-collapse text-sm">
             <thead>

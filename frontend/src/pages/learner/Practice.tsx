@@ -90,7 +90,7 @@ export default function CameraTest() {
   const sure = !!top && !!result && top.confidence >= result.confidence_min
 
   return (
-    <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
+    <div className="grid gap-6 p-4 sm:p-6 md:grid-cols-[2fr_1fr]">
       <CameraView onFrame={onFrame} />
       <div className="space-y-4 text-sm">
         <h1 className="text-xl font-semibold">Live sign recognition</h1>

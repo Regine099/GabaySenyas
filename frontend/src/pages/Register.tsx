@@ -1,9 +1,9 @@
 // Register a learner account.
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { register } from '../api/auth';
 import { ApiError } from '../api/client';
-import { homePathFor, saveSession } from '../lib/session';
+import { afterAuthPath, getToken, getUser, saveSession } from '../lib/session';
 import AuthLayout, {
   FormMessage,
   INPUT,
@@ -54,6 +54,11 @@ export default function Register() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<Message>(null);
   const navigate = useNavigate();
+  const location = useLocation();
+  // Checked once on mount, so a successful sign-up below doesn't race this redirect.
+  const [alreadySignedIn] = useState(() => (getToken() ? getUser() : null));
+
+  if (alreadySignedIn) return <Navigate to={afterAuthPath(location.state, alreadySignedIn)} replace />;
 
   const strength = passwordStrength(password);
 
@@ -77,7 +82,7 @@ export default function Register() {
     try {
       const session = await register({ name: name.trim(), email: email.trim(), password });
       saveSession(session.access_token, session.user, true);
-      navigate(homePathFor(session.user), { replace: true });
+      navigate(afterAuthPath(location.state, session.user), { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.code === 'EMAIL_TAKEN') {
         setErrors({ email: error.message });
@@ -213,7 +218,7 @@ export default function Register() {
 
       <p className="mt-7 text-center text-sm text-[#60768a]">
         Already have an account?{' '}
-        <Link to="/login" className={TEXT_LINK}>
+        <Link to="/login" state={location.state} className={TEXT_LINK}>
           Sign in
         </Link>
       </p>

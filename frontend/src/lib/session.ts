@@ -65,3 +65,11 @@ export function clearSession() {
 export function homePathFor(_user: User): string {
   return '/learn';
 }
+
+// After sign-in/sign-up: return to the page RequireAuth sent them away from, else their home page.
+// Only same-app paths are accepted ("/x", not "//host" or full URLs).
+export function afterAuthPath(state: unknown, user: User): string {
+  const from = (state as { from?: unknown } | null)?.from;
+  if (typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')) return from;
+  return homePathFor(user);
+}

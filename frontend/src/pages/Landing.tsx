@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { getToken } from '../lib/session';
 
 type IconName = 'camera' | 'message' | 'chart' | 'check' | 'arrow' | 'route' | 'book';
 
@@ -87,6 +88,9 @@ const POINTS = [
 ];
 
 export default function Landing() {
+  // Signed-in users go straight to lessons; everyone else creates an account first.
+  const startPath = getToken() ? '/learn' : '/register';
+
   // Smooth scrolling for the #features / #how / #about links, only while this page is shown.
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -103,18 +107,18 @@ export default function Landing() {
       <header className="border-b border-[#e5edef] bg-white">
         <div className={`${WRAP} flex items-center justify-between py-4`}>
           <a href="#top" aria-label="GabaySenyas home">
-            <img className="block h-12 w-auto sm:h-16" src="/logo.png" alt="GabaySenyas" />
+            <img className="block h-10 w-auto sm:h-16" src="/logo.png" alt="GabaySenyas" />
           </a>
           <nav className="hidden gap-7 text-sm font-bold text-[#526a80] md:flex" aria-label="Main navigation">
             <a className="hover:text-[#079a9f]" href="#features">Features</a>
             <a className="hover:text-[#079a9f]" href="#how">How it works</a>
             <a className="hover:text-[#079a9f]" href="#about">About</a>
           </nav>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <a className="rounded-lg px-3 py-2.5 text-sm font-bold text-[#082d5b] hover:text-[#079a9f]" href="/login">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+            <a className="whitespace-nowrap rounded-lg px-2.5 py-2.5 text-sm font-bold text-[#082d5b] hover:text-[#079a9f] sm:px-3" href="/login">
               Sign in
             </a>
-            <a className="rounded-lg bg-[#079a9f] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#07858a]" href="/learn">
+            <a className="whitespace-nowrap rounded-lg bg-[#079a9f] px-3 py-2.5 text-sm font-bold text-white hover:bg-[#07858a] sm:px-4" href={startPath}>
               Get started
             </a>
           </div>
@@ -133,7 +137,7 @@ export default function Landing() {
               GabaySenyas helps you learn Filipino Sign Language through guided lessons, webcam-based practice, and useful feedback.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <a className={`${BTN} bg-[#082d5b] font-bold text-white hover:bg-[#0d4078]`} href="#/learn">
+              <a className={`${BTN} bg-[#082d5b] font-bold text-white hover:bg-[#0d4078]`} href={startPath}>
                 Start learning <Icon name="arrow" />
               </a>
               <a className={`${BTN} border border-[#cddce1] bg-white font-bold hover:border-[#079a9f] hover:text-[#079a9f]`} href="#how">

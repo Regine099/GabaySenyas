@@ -1,9 +1,9 @@
 // Login. Role comes from the account; no role selector.
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { login } from '../api/auth';
 import { ApiError } from '../api/client';
-import { homePathFor, saveSession } from '../lib/session';
+import { afterAuthPath, getToken, getUser, saveSession } from '../lib/session';
 import AuthLayout, {
   FormMessage,
   INPUT,
@@ -27,6 +27,11 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<Message>(null);
   const navigate = useNavigate();
+  const location = useLocation();
+  // Checked once on mount, so a successful sign-in below doesn't race this redirect.
+  const [alreadySignedIn] = useState(() => (getToken() ? getUser() : null));
+
+  if (alreadySignedIn) return <Navigate to={afterAuthPath(location.state, alreadySignedIn)} replace />;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -39,7 +44,7 @@ export default function Login() {
     try {
       const session = await login({ email: email.trim(), password });
       saveSession(session.access_token, session.user, remember);
-      navigate(homePathFor(session.user), { replace: true });
+      navigate(afterAuthPath(location.state, session.user), { replace: true });
     } catch (error) {
       const text = error instanceof ApiError ? error.message : 'Something went wrong. Please try again.';
       setMessage({ tone: 'error', text });
@@ -108,7 +113,7 @@ export default function Login() {
 
       <p className="mt-7 text-center text-sm text-[#60768a]">
         New to GabaySenyas?{' '}
-        <Link to="/register" className={TEXT_LINK}>
+        <Link to="/register" state={location.state} className={TEXT_LINK}>
           Create an account
         </Link>
       </p>
