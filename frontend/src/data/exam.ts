@@ -6,5 +6,5 @@ export const EXAM_WORDS = [
   { word: 'SENYAS', meaning: 'sign' },
   { word: 'KAIBIGAN', meaning: 'friend' },
   { word: 'PAMILYA', meaning: 'family' },
-  { word: 'SALAMAT', meaning: 'thank you' },
+  { word: 'FILIPINO', meaning: 'Filipino' },
 ];
