@@ -6,8 +6,9 @@ from sqlalchemy.pool import StaticPool
 
 from main import app
 from src.core.database import Base, get_db
+from src.modules.classes.classes_model import Class, ClassLesson
 from src.modules.lessons.lessons_model import Lesson, Sign, SignStep
-from src.modules.progress.progress_model import LearnerSignProgress
+from src.modules.progress.progress_model import LearnerExamProgress, LearnerSignProgress
 
 
 @pytest.fixture
@@ -23,6 +24,8 @@ def client():
             sign = Sign(lesson=lesson, gloss=gloss, meaning_en=f"Letter {gloss}", motion_type="static", order_index=order)
             sign.steps = [SignStep(step_number=2, instruction=f"{gloss} second"), SignStep(step_number=1, instruction=f"{gloss} first")]
             db.add(sign)
+        # Signers see a lesson only through a class it is deployed to.
+        db.add(Class(name="Section A", join_code="ABC234", deployments=[ClassLesson(lesson=lesson)]))
         db.commit()
 
     def override_db():
@@ -39,9 +42,13 @@ def client():
     app.dependency_overrides.clear()
 
 
-def auth(client, email="ana@example.com"):
+def auth(client, email="ana@example.com", join=True):
+    """A new signer; by default they join the class the lesson is deployed to."""
     r = client.post("/api/v1/auth/register", json={"name": "Ana", "email": email, "password": "secret-pass-1"})
-    return {"Authorization": f"Bearer {r.json()['data']['access_token']}"}
+    headers = {"Authorization": f"Bearer {r.json()['data']['access_token']}"}
+    if join:
+        assert client.post("/api/v1/classes/join", json={"code": "abc234"}, headers=headers).status_code == 200
+    return headers
 
 
 def sign_id(client, gloss):
@@ -112,3 +119,69 @@ def test_progress_is_private_to_each_user(client):
     ben = auth(client, "ben@example.com")
     client.post(f"/api/v1/progress/me/signs/{sign_id(client, 'A')}/complete", headers=ana)
     assert client.get("/api/v1/progress/me", headers=ben).json()["data"] == []
+
+
+def test_signer_without_a_class_sees_no_lessons(client):
+    headers = auth(client, join=False)
+    assert client.get("/api/v1/lessons", headers=headers).json()["data"] == []
+    assert client.get("/api/v1/lessons/1", headers=headers).status_code == 404
+    r = client.post(f"/api/v1/progress/me/signs/{sign_id(client, 'A')}/complete", headers=headers)
+    assert r.status_code == 404
+
+
+def test_teacher_sees_every_lesson_without_a_class(client):
+    r = client.post("/api/v1/auth/register", json={
+        "name": "Tess", "email": "tess@example.com", "password": "secret-pass-1", "role": "teacher"})
+    headers = {"Authorization": f"Bearer {r.json()['data']['access_token']}"}
+    assert [l["id"] for l in client.get("/api/v1/lessons", headers=headers).json()["data"]] == [1]
+
+
+def complete_all(client, headers):
+    for g in ("A", "B", "C"):
+        client.post(f"/api/v1/progress/me/signs/{sign_id(client, g)}/complete", headers=headers)
+
+
+def test_exam_is_locked_until_every_sign_is_complete(client):
+    headers = auth(client)
+    client.post(f"/api/v1/progress/me/signs/{sign_id(client, 'A')}/complete", headers=headers)
+    r = client.put("/api/v1/progress/me/exams/1", json={"total_words": 2, "results": []}, headers=headers)
+    assert r.status_code == 403
+    assert r.json()["error"]["code"] == "EXAM_LOCKED"
+
+
+def test_exam_progress_saves_resumes_and_keeps_best(client):
+    headers = auth(client)
+    complete_all(client, headers)
+    empty = client.get("/api/v1/progress/me/exams/1", headers=headers).json()["data"]
+    assert empty["results"] == [] and empty["attempts_count"] == 0 and empty["best_passed"] is None
+
+    put = lambda results: client.put(
+        "/api/v1/progress/me/exams/1", json={"total_words": 2, "results": results}, headers=headers)
+    assert put(["passed"]).status_code == 200
+    saved = client.get("/api/v1/progress/me/exams/1", headers=headers).json()["data"]
+    assert saved["results"] == ["passed"] and saved["attempts_count"] == 0
+
+    put(["passed", "passed"])
+    put(["passed", "passed"])  # saving a finished attempt again does not count twice
+    data = client.get("/api/v1/progress/me/exams/1", headers=headers).json()["data"]
+    assert data["attempts_count"] == 1 and data["best_passed"] == 2 and data["last_finished_at"]
+
+    put([])  # retake
+    data = put(["skipped", "skipped"]).json()["data"]
+    assert data["attempts_count"] == 2 and data["best_passed"] == 2
+    with client.session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(LearnerExamProgress)) == 1
+
+
+def test_exam_rejects_bad_results(client):
+    headers = auth(client)
+    complete_all(client, headers)
+    r = client.put("/api/v1/progress/me/exams/1", json={"total_words": 1, "results": ["passed", "passed"]}, headers=headers)
+    assert r.status_code == 422
+    r = client.put("/api/v1/progress/me/exams/1", json={"total_words": 2, "results": ["maybe"]}, headers=headers)
+    assert r.status_code == 422
+
+
+def test_exam_for_unjoined_lesson_is_404(client):
+    headers = auth(client, join=False)
+    assert client.get("/api/v1/progress/me/exams/1", headers=headers).status_code == 404

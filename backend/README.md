@@ -55,3 +55,7 @@ backend/
 Run: `uvicorn main:app --reload` from inside `backend/`.
 Tests: `pytest` from inside `backend/`.
 Seed lessons: `python -m scripts.seed_content` from inside `backend/`. Run it once on a new database, and again after editing `seed/lessons/lessons.json` or `seed/signs/signs.json`. Re-running updates existing rows instead of duplicating them.
+
+FSL Teachers sign in and land on `/teacher/classes`, where they create classes and deploy lesson packages (such as the FSL Alphabet) to them; each teacher sees only their own classes. Admins see every class. Create an admin (or promote an existing account) with `python -m scripts.create_admin` from inside `backend/`; sign-up can never create an admin.
+
+Classes: FSL Teachers create a class (name + lesson from a dropdown) on `/teacher/classes` and share its 6-character class code. Signers join with that code on their home page; a signer sees only lessons deployed to classes they joined (enforced by the API: `/lessons`, `/lessons/{id}`, and sign completion). Existing databases get the `classes.join_code` column added automatically on startup.

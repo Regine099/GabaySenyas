@@ -1,4 +1,4 @@
-"""Password hashing, JWT creation/verification, and role guards (learner, admin)."""
+"""Password hashing, JWT creation/verification, and role guards (learner, teacher, admin)."""
 from datetime import datetime, timedelta, timezone
 
 import bcrypt

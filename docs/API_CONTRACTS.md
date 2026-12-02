@@ -38,7 +38,7 @@ Common codes: `VALIDATION_ERROR` (400/422), `UNAUTHENTICATED` (401), `INVALID_CR
 - Login: wrong email or password → `401 INVALID_CREDENTIALS` (same message for both). Deactivated account → `403 ACCOUNT_INACTIVE`.
 - `/me` without a valid token → `401 UNAUTHENTICATED`.
 
-The frontend uses `user.role` to choose the layout (learner / admin). There is no role picker at login.
+The frontend uses `user.role` to choose the layout (learner / admin). The sign-in page has a Signer / FSL Teacher picker; it sends `role` (`learner` | `teacher`) with the login, and the API returns 403 `WRONG_ACCOUNT_TYPE` if it doesn't match the account (admins may use either).
 
 ## 3. Lessons and Signs (learner)
 
@@ -132,6 +132,27 @@ Rules:
 | GET | `/progress/me` |
 | GET | `/progress/me/signs/{sign_id}` |
 | GET | `/recommendations/me` |
+| GET | `/progress/me/exams/{lesson_id}` |
+| PUT | `/progress/me/exams/{lesson_id}` |
+
+`PUT /progress/me/exams/{lesson_id}` saves the practical exam attempt in progress, one result per finished word
+(`[]` starts a retake). It returns `403 EXAM_LOCKED` until every sign in the lesson is complete. When an attempt
+becomes finished it counts once, and `best_passed` keeps the best score.
+
+```json
+{ "total_words": 8, "results": ["passed", "skipped"] }
+```
+
+Both return:
+
+```json
+{
+  "data": {
+    "lesson_id": 1, "results": ["passed", "skipped"], "total_words": 8,
+    "attempts_count": 1, "best_passed": 7, "last_finished_at": "2026-12-02T08:15:00+00:00"
+  }
+}
+```
 
 `GET /progress/me`:
 

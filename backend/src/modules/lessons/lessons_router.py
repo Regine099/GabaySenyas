@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.core.database import get_db
 from src.core.errors import AppError
 from src.core.security import get_current_user
+from src.modules.classes.classes_access import visible_lessons
+from src.modules.users.users_model import User
 
 from .lessons_model import Lesson
 
@@ -20,8 +21,8 @@ def _sign_out(s):
 
 
 @router.get("/lessons")
-def list_lessons(db: Session = Depends(get_db), _=Depends(get_current_user)):
-    lessons = db.scalars(select(Lesson).order_by(Lesson.order_index)).all()
+def list_lessons(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    lessons = db.scalars(visible_lessons(user).order_by(Lesson.order_index)).all()
     return {"data": [
         {"id": l.id, "title": l.title, "description": l.description,
          "difficulty_level": l.difficulty_level, "signs_total": len(l.signs)}
@@ -30,8 +31,9 @@ def list_lessons(db: Session = Depends(get_db), _=Depends(get_current_user)):
 
 
 @router.get("/lessons/{lesson_id}")
-def get_lesson(lesson_id: int, db: Session = Depends(get_db), _=Depends(get_current_user)):
-    lesson = db.get(Lesson, lesson_id)
+def get_lesson(lesson_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    # A lesson outside the signer's classes looks the same as a missing one.
+    lesson = db.scalar(visible_lessons(user).where(Lesson.id == lesson_id))
     if lesson is None:
         raise AppError(404, "NOT_FOUND", "Lesson not found.")
     return {"data": {"id": lesson.id, "title": lesson.title, "signs": [_sign_out(s) for s in lesson.signs]}}

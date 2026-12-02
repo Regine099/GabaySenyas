@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from src.core.errors import AppError
 from src.core.security import create_access_token, hash_password, verify_password
-from src.modules.users.users_model import ROLE_LEARNER, User
+from src.modules.users.users_model import ROLE_ADMIN, ROLE_TEACHER, User
 from src.modules.users.users_schema import UserOut
 
 from .auth_schema import LoginIn, RegisterIn
@@ -20,7 +20,7 @@ def _session(user: User) -> dict:
 def register(db: Session, body: RegisterIn) -> dict:
     if db.scalar(select(User.id).where(User.email == body.email)) is not None:
         raise AppError(409, "EMAIL_TAKEN", "An account with this email already exists.")
-    user = User(name=body.name, email=body.email, password_hash=hash_password(body.password), role=ROLE_LEARNER)
+    user = User(name=body.name, email=body.email, password_hash=hash_password(body.password), role=body.role)
     db.add(user)
     try:
         db.commit()
@@ -40,4 +40,8 @@ def login(db: Session, body: LoginIn) -> dict:
         raise AppError(401, "INVALID_CREDENTIALS", "Incorrect email or password.")
     if not user.is_active:
         raise AppError(403, "ACCOUNT_INACTIVE", "This account has been deactivated. Contact an administrator.")
+    # Checked only after the password, so a stranger can't learn an account's type.
+    if body.role and user.role not in (body.role, ROLE_ADMIN):
+        label = "an FSL Teacher" if user.role == ROLE_TEACHER else "a Signer"
+        raise AppError(403, "WRONG_ACCOUNT_TYPE", f"This account is registered as {label}. Choose that option to sign in.")
     return _session(user)

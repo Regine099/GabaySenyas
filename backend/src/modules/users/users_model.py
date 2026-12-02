@@ -6,6 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from src.core.database import Base
 
 ROLE_LEARNER = "learner"
+ROLE_TEACHER = "teacher"
 ROLE_ADMIN = "admin"
 
 

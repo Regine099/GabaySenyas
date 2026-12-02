@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 MIN_PASSWORD = 8
@@ -9,10 +11,11 @@ def _normalize_email(v: str) -> str:
 
 
 class RegisterIn(BaseModel):
-    # Any `role` field in the body is ignored: registration always creates a learner.
     name: str = Field(min_length=1, max_length=100)
     email: EmailStr
     password: str = Field(min_length=MIN_PASSWORD)
+    # Self-sign-up may only pick these; "admin" (or anything else) is rejected with 422.
+    role: Literal["learner", "teacher"] = "learner"
 
     @field_validator("name", mode="before")
     @classmethod
@@ -35,6 +38,8 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel):
     email: str = Field(min_length=1, max_length=254)
     password: str = Field(min_length=1, max_length=256)
+    # Account type picked on the sign-in page; omitted means "any". Checked after the password.
+    role: Literal["learner", "teacher"] | None = None
 
     @field_validator("email", mode="before")
     @classmethod
