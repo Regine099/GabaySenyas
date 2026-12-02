@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Lesson } from '../data/lessons';
 import { usePractice } from '../lib/usePractice';
 
@@ -12,9 +12,11 @@ const MAX_MISSES = 2; // this many wrong predictions in a row resets the hold to
 interface Props {
   lesson: Lesson;
   onCompleted: (letter: string) => void;
+  // Replaces the reference-picture card (the practical exam shows the word to spell instead, with no picture).
+  target?: ReactNode;
 }
 
-export default function PracticeView({ lesson, onCompleted }: Props) {
+export default function PracticeView({ lesson, onCompleted, target }: Props) {
   const {
     videoRef,
     canvasRef,
@@ -31,18 +33,26 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
     switchCamera,
   } = usePractice(lesson.letter);
   const [imgOk, setImgOk] = useState(true);
-  const [completedLetter, setCompletedLetter] = useState<string | null>(null);
+  // Keyed by lesson id, not letter, so a word that repeats a letter (the exam's GABAY) asks for it again.
+  const [completedId, setCompletedId] = useState<number | null>(null);
   const cameraOn = camera === 'on';
-  const isCompleted = lesson.letter === completedLetter;
+  const isCompleted = lesson.id === completedId;
 
-  const [streak, setStreak] = useState(0);
+  // The hold belongs to one lesson step. Reading it through the id means a new step starts at 0 in the very
+  // render it appears; a reset effect would run one render late, and in that render the previous step's full
+  // hold would auto-accept the new step (the exam advances on acceptance, so it skipped every other letter).
+  const [hold, setHold] = useState({ id: lesson.id, streak: 0 });
+  const streak = hold.id === lesson.id ? hold.streak : 0;
+  const setStreak = useCallback(
+    (next: (s: number) => number) =>
+      setHold((h) => ({ id: lesson.id, streak: next(h.id === lesson.id ? h.streak : 0) })),
+    [lesson.id],
+  );
   const missesRef = useRef(0);
 
-  // Reset when switching letters.
   useEffect(() => {
-    setStreak(0);
     missesRef.current = 0;
-  }, [lesson.letter]);
+  }, [lesson.id]);
 
   // Build up the hold with correct predictions. One shaky wrong prediction only knocks it back;
   // wrong predictions in a row, a handshape change (predictions cleared), or losing the hand reset it.
@@ -51,7 +61,7 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
     const top = live.predictions[0];
     if (!top) {
       missesRef.current = 0;
-      setStreak(0);
+      setStreak(() => 0);
       return;
     }
     const rightLetter = top.label === lesson.letter;
@@ -64,15 +74,15 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
       missesRef.current += 1;
       setStreak((s) => (missesRef.current >= MAX_MISSES ? 0 : Math.max(0, s - MISS_PENALTY)));
     }
-  }, [live.predictions, lesson.letter, isCompleted]);
+  }, [live.predictions, lesson.letter, isCompleted, setStreak]);
 
   // Accept automatically once the sign has been held long enough.
   useEffect(() => {
     if (streak >= REQUIRED_STREAK && !isCompleted) {
       onCompleted(lesson.letter);
-      setCompletedLetter(lesson.letter);
+      setCompletedId(lesson.id);
     }
-  }, [streak, isCompleted, lesson.letter, onCompleted]);
+  }, [streak, isCompleted, lesson.letter, lesson.id, onCompleted]);
 
   const holdProgress = Math.min(streak / REQUIRED_STREAK, 1);
 
@@ -98,7 +108,16 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
                 aria-label={`Switch to ${facing === 'user' ? 'back' : 'front'} camera`}
                 className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-bold hover:bg-white/20 disabled:opacity-50"
               >
-                <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg
+                  aria-hidden
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
                   <path d="M20 7h-3l-2-3H9L7 7H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1Z" />
                   <path d="M9 13a3 3 0 0 1 5.2-2M15 13a3 3 0 0 1-5.2 2" />
                   <path d="M14.5 9.5v1.7h-1.7M9.5 16.5v-1.7h1.7" />
@@ -132,9 +151,7 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
             <>
               <div className="pointer-events-none absolute inset-[12%] rounded-2xl border-2 border-dashed border-white/50" />
               {tracker === 'loading' && <Overlay>Loading hand tracking…</Overlay>}
-              {tracker === 'error' && (
-                <Overlay>{trackerError || 'Could not load hand tracking.'}</Overlay>
-              )}
+              {tracker === 'error' && <Overlay>{trackerError || 'Could not load hand tracking.'}</Overlay>}
               {/* Phones: the status panel sits below the camera, out of view while signing,
                   so mirror the essentials on top of the video. */}
               {tracker === 'ready' && (
@@ -168,8 +185,8 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
                   <>
                     <h4 className="text-lg font-extrabold">Camera access is blocked</h4>
                     <p className="mx-auto mt-1 max-w-xs text-sm text-slate-300">
-                      Allow camera access for this site in your browser's settings (or the camera icon in the
-                      address bar), then try again.
+                      Allow camera access for this site in your browser's settings (or the camera icon in the address
+                      bar), then try again.
                     </p>
                   </>
                 ) : camera === 'error' ? (
@@ -195,7 +212,11 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
                   disabled={camera === 'requesting'}
                   className="mt-4 rounded-lg bg-amber-brand px-5 py-2.5 text-sm font-extrabold text-navy-900 hover:brightness-95 disabled:opacity-60"
                 >
-                  {camera === 'requesting' ? 'Waiting for permission…' : camera === 'off' ? 'Enable camera' : 'Try again'}
+                  {camera === 'requesting'
+                    ? 'Waiting for permission…'
+                    : camera === 'off'
+                      ? 'Enable camera'
+                      : 'Try again'}
                 </button>
               </div>
             </div>
@@ -205,28 +226,30 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
 
       {/* Right column */}
       <div className="flex flex-col gap-4">
-        <section className="rounded-2xl border border-line bg-white p-4 sm:p-5">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-muted">Your target</p>
-          <div className="mt-3 flex items-center gap-4">
-            <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-surface sm:h-20 sm:w-20">
-              {imgOk ? (
-                <img
-                  key={lesson.letter}
-                  src={lesson.image}
-                  alt={`Reference for ${lesson.letter}`}
-                  onError={() => setImgOk(false)}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <span className="text-2xl font-extrabold text-muted">{lesson.letter}</span>
-              )}
+        {target ?? (
+          <section className="rounded-2xl border border-line bg-white p-4 sm:p-5">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-muted">Your target</p>
+            <div className="mt-3 flex items-center gap-4">
+              <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-surface sm:h-20 sm:w-20">
+                {imgOk ? (
+                  <img
+                    key={lesson.letter}
+                    src={lesson.image}
+                    alt={`Reference for ${lesson.letter}`}
+                    onError={() => setImgOk(false)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="text-2xl font-extrabold text-muted">{lesson.letter}</span>
+                )}
+              </div>
+              <div>
+                <p className="text-3xl font-extrabold">{lesson.letter}</p>
+                <p className="text-sm text-muted">Match the reference handshape.</p>
+              </div>
             </div>
-            <div>
-              <p className="text-3xl font-extrabold">{lesson.letter}</p>
-              <p className="text-sm text-muted">Match the reference handshape.</p>
-            </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         <section className="rounded-2xl border border-line bg-white p-4 sm:p-5" aria-live="polite">
           <h3 className="font-extrabold">Recognition preview</h3>
@@ -245,8 +268,8 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
               <button
                 type="button"
                 onClick={() => {
-                  setCompletedLetter(null);
-                  setStreak(0);
+                  setCompletedId(null);
+                  setStreak(() => 0);
                 }}
                 className="mt-3 rounded-lg border border-teal-brand bg-white px-4 py-1.5 text-sm font-bold text-teal-brand hover:bg-teal-brand hover:text-white"
               >
@@ -273,7 +296,11 @@ export default function PracticeView({ lesson, onCompleted }: Props) {
               </div>
             </div>
           )}
-          <p className="mt-2 text-xs text-muted">Completion is saved in this browser until backend progress is available.</p>
+          {!target && (
+            <p className="mt-2 text-xs text-muted">
+              Completion is saved in this browser until backend progress is available.
+            </p>
+          )}
         </section>
       </div>
     </div>
@@ -312,7 +339,9 @@ function Preview({
   return (
     <div className="mt-3">
       {!cameraOn ? (
-        <p className="text-sm leading-snug text-muted">Backend recognition will appear here after you enable the camera.</p>
+        <p className="text-sm leading-snug text-muted">
+          Backend recognition will appear here after you enable the camera.
+        </p>
       ) : tracker === 'loading' ? (
         <p className="text-sm leading-snug text-muted">Starting hand tracking…</p>
       ) : tracker === 'error' ? (

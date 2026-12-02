@@ -1,16 +1,18 @@
-// Register a learner account.
+// Register an account as a signer (learner) or an FSL teacher.
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { register } from '../api/auth';
 import { ApiError } from '../api/client';
 import { afterAuthPath, getToken, getUser, saveSession } from '../lib/session';
 import AuthLayout, {
+  AccountTypePicker,
   FormMessage,
   INPUT,
   LABEL,
   PasswordInput,
   PRIMARY_BTN,
   TEXT_LINK,
+  useAccountType,
   type Message,
 } from '../components/AuthLayout';
 
@@ -45,6 +47,7 @@ const STRENGTH = [
 ];
 
 export default function Register() {
+  const [role, setRole] = useAccountType();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -80,7 +83,7 @@ export default function Register() {
     if (!validate()) return;
     setSubmitting(true);
     try {
-      const session = await register({ name: name.trim(), email: email.trim(), password });
+      const session = await register({ name: name.trim(), email: email.trim(), password, role });
       saveSession(session.access_token, session.user, true);
       navigate(afterAuthPath(location.state, session.user), { replace: true });
     } catch (error) {
@@ -116,7 +119,9 @@ export default function Register() {
       subtitle="It’s free. Start learning FSL in a few minutes."
     >
       <form onSubmit={handleSubmit} noValidate className="mt-8">
-        <label className={LABEL} htmlFor="name">
+        <AccountTypePicker legend="I am signing up as" value={role} onChange={setRole} />
+
+        <label className={`${LABEL} mt-5`} htmlFor="name">
           Full name
         </label>
         <input
@@ -218,7 +223,7 @@ export default function Register() {
 
       <p className="mt-7 text-center text-sm text-[#60768a]">
         Already have an account?{' '}
-        <Link to="/login" state={location.state} className={TEXT_LINK}>
+        <Link to={role === 'teacher' ? '/login?as=teacher' : '/login'} state={location.state} className={TEXT_LINK}>
           Sign in
         </Link>
       </p>

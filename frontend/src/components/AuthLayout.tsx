@@ -1,6 +1,8 @@
 // Shared layout and form pieces for the Sign in and Create account pages.
 // Uses the same palette, type scale, and button shapes as the Landing page.
 import { useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import type { SignUpRole } from '../api/auth';
 import SiteHeader from './SiteHeader';
 
 const FOCUS =
@@ -125,5 +127,53 @@ export function FormMessage({ message }: { message: Message }) {
     >
       {message.text}
     </p>
+  );
+}
+
+const ACCOUNT_TYPES: { value: SignUpRole; label: string; hint: string }[] = [
+  { value: 'learner', label: 'Signer', hint: 'Learn and practice FSL' },
+  { value: 'teacher', label: 'FSL Teacher', hint: 'Teach and guide signers' },
+];
+
+// Selected account type; `?as=teacher` in the URL preselects FSL Teacher.
+export function useAccountType() {
+  const [searchParams] = useSearchParams();
+  return useState<SignUpRole>(searchParams.get('as') === 'teacher' ? 'teacher' : 'learner');
+}
+
+export function AccountTypePicker({
+  legend,
+  value,
+  onChange,
+}: {
+  legend: string;
+  value: SignUpRole;
+  onChange: (role: SignUpRole) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className={LABEL}>{legend}</legend>
+      <div className="mt-2 grid grid-cols-2 gap-3">
+        {ACCOUNT_TYPES.map((t) => (
+          <label
+            key={t.value}
+            className={`cursor-pointer rounded-xl border-2 px-4 py-3 transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#079a9f]/40 ${
+              value === t.value ? 'border-[#079a9f] bg-[#e8f7f6]' : 'border-[#cddce1] bg-white hover:border-[#9fcfcf]'
+            }`}
+          >
+            <input
+              type="radio"
+              name="account-type"
+              value={t.value}
+              checked={value === t.value}
+              onChange={() => onChange(t.value)}
+              className="sr-only"
+            />
+            <span className="block font-bold text-[#082d5b]">{t.label}</span>
+            <span className="mt-0.5 block text-xs font-semibold text-[#60768a]">{t.hint}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

@@ -61,9 +61,9 @@ export function clearSession() {
   }
 }
 
-// Where a user lands after signing in. Admin pages are not routed yet, so everyone starts at their course list.
-export function homePathFor(_user: User): string {
-  return '/home';
+// Where a user lands after signing in: FSL Teachers (and admins) go to class management, Signers to their course list.
+export function homePathFor(user: User): string {
+  return user.role === 'teacher' || user.role === 'admin' ? '/teacher/classes' : '/home';
 }
 
 // After sign-in/sign-up: return to the page RequireAuth sent them away from, else their home page.

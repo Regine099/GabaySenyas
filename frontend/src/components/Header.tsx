@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import UserMenu from './UserMenu';
+import { getUser, homePathFor } from '../lib/session';
 
 interface Props {
   completed: number;
@@ -8,8 +9,12 @@ interface Props {
 }
 
 // backTo: shows a back arrow linking there (omitted on the My courses page itself).
-export default function Header({ completed, total, backTo }: Props & { backTo?: string }) {
+// Course progress is shown only when completed/total are given (learner pages, not admin pages).
+export default function Header({ completed, total, backTo }: Partial<Props> & { backTo?: string }) {
+  const progress = completed !== undefined && total !== undefined ? { completed, total } : null;
   const [logoOk, setLogoOk] = useState(true);
+  const user = getUser();
+  const homePath = user ? homePathFor(user) : '/';
   return (
     <header className="border-b border-line bg-white">
       <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
@@ -23,7 +28,7 @@ export default function Header({ completed, total, backTo }: Props & { backTo?: 
               ←
             </Link>
           )}
-          <Link to="/home" aria-label="My courses" className="min-w-0 rounded-lg">
+          <Link to={homePath} aria-label="Home" className="min-w-0 rounded-lg">
             {logoOk ? (
               <img src="/logo.png" alt="GabaySenyas" className="h-8 sm:h-9" onError={() => setLogoOk(false)} />
             ) : (
@@ -34,14 +39,14 @@ export default function Header({ completed, total, backTo }: Props & { backTo?: 
           </Link>
         </div>
         <div className="flex shrink-0 items-center gap-3 sm:gap-6">
-          <CourseProgress completed={completed} total={total} className="hidden w-44 sm:block md:w-56" />
-          <div className="sm:border-l sm:border-line sm:pl-6">
+          {progress && <CourseProgress {...progress} className="hidden w-44 sm:block md:w-56" />}
+          <div className={progress ? 'sm:border-l sm:border-line sm:pl-6' : undefined}>
             <UserMenu />
           </div>
         </div>
       </div>
       {/* Phones: progress gets its own row so the top bar doesn't overflow. */}
-      <CourseProgress completed={completed} total={total} className="px-4 pb-3 sm:hidden" />
+      {progress && <CourseProgress {...progress} className="px-4 pb-3 sm:hidden" />}
     </header>
   );
 }

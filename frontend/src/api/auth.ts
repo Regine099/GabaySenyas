@@ -1,7 +1,10 @@
 // register, login, me.
 import { apiGet, apiPost } from './client';
 
-export type Role = 'learner' | 'admin';
+export type Role = 'learner' | 'teacher' | 'admin';
+
+// Roles a visitor may pick when signing up.
+export type SignUpRole = Exclude<Role, 'admin'>;
 
 export type User = {
   id: number;
@@ -15,11 +18,11 @@ export type AuthSession = {
   user: User;
 };
 
-export function register(body: { name: string; email: string; password: string }) {
+export function register(body: { name: string; email: string; password: string; role: SignUpRole }) {
   return apiPost<AuthSession>('/auth/register', body);
 }
 
-export function login(body: { email: string; password: string }) {
+export function login(body: { email: string; password: string; role: SignUpRole }) {
   return apiPost<AuthSession>('/auth/login', body);
 }
 

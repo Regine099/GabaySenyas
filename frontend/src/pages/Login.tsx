@@ -1,16 +1,18 @@
-// Login. Role comes from the account; no role selector.
+// Login as a Signer or an FSL Teacher. The server checks the choice matches the account (admins may use either).
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { login } from '../api/auth';
 import { ApiError } from '../api/client';
 import { afterAuthPath, getToken, getUser, saveSession } from '../lib/session';
 import AuthLayout, {
+  AccountTypePicker,
   FormMessage,
   INPUT,
   LABEL,
   PasswordInput,
   PRIMARY_BTN,
   TEXT_LINK,
+  useAccountType,
   type Message,
 } from '../components/AuthLayout';
 
@@ -21,6 +23,7 @@ const POINTS = [
 ];
 
 export default function Login() {
+  const [role, setRole] = useAccountType();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
@@ -42,7 +45,7 @@ export default function Login() {
     setSubmitting(true);
     setMessage(null);
     try {
-      const session = await login({ email: email.trim(), password });
+      const session = await login({ email: email.trim(), password, role });
       saveSession(session.access_token, session.user, remember);
       navigate(afterAuthPath(location.state, session.user), { replace: true });
     } catch (error) {
@@ -65,7 +68,9 @@ export default function Login() {
       subtitle="Sign in to continue your FSL lessons."
     >
       <form onSubmit={handleSubmit} noValidate className="mt-8">
-        <label className={LABEL} htmlFor="email">
+        <AccountTypePicker legend="Sign in as" value={role} onChange={setRole} />
+
+        <label className={`${LABEL} mt-5`} htmlFor="email">
           Email address
         </label>
         <input
@@ -112,9 +117,13 @@ export default function Login() {
       </form>
 
       <p className="mt-7 text-center text-sm text-[#60768a]">
-        New to GabaySenyas?{' '}
+        New to GabaySenyas? Create an account as a{' '}
         <Link to="/register" state={location.state} className={TEXT_LINK}>
-          Create an account
+          Signer
+        </Link>{' '}
+        or an{' '}
+        <Link to="/register?as=teacher" state={location.state} className={TEXT_LINK}>
+          FSL Teacher
         </Link>
       </p>
     </AuthLayout>

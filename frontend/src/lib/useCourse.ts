@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Lesson } from '../data/lessons';
-import { ALPHABET_LESSON_ID, getLessonSigns } from '../api/lessons';
-import { completeSign, getMyProgress } from '../api/progress';
+import { ALPHABET_LESSON_ID, getLessonSigns, listLessons } from '../api/lessons';
+import { completeSign, getExamProgress, getMyProgress, type ExamProgress } from '../api/progress';
 
 // Progress was saved in the browser before it moved to the database.
 const OLD_KEY = 'gabaysenyas.completed';
@@ -23,18 +23,29 @@ function clearOldProgress() {
   }
 }
 
-/** The alphabet lesson's signs and the letters this user has completed, from the backend. */
+/** The alphabet lesson's signs, the letters this user has completed and their practical exam progress, from the backend.
+ * Empty until the signer joins a class the alphabet lesson is deployed to. */
 export function useCourse() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [completed, setCompleted] = useState<string[]>([]);
+  const [exam, setExam] = useState<ExamProgress | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
     (async () => {
       try {
-        const signs = await getLessonSigns(ALPHABET_LESSON_ID, controller.signal);
+        const available = await listLessons(controller.signal);
+        const hasAlphabet = available.some((l) => l.id === ALPHABET_LESSON_ID);
+        const [signs, examProgress] = hasAlphabet
+          ? await Promise.all([
+              getLessonSigns(ALPHABET_LESSON_ID, controller.signal),
+              getExamProgress(ALPHABET_LESSON_ID, controller.signal),
+            ])
+          : [[], null];
         let progress = await getMyProgress(controller.signal);
 
         // One-time move of browser-saved progress into the database.
@@ -49,6 +60,7 @@ export function useCourse() {
         clearOldProgress();
 
         setLessons(signs);
+        setExam(examProgress);
         setCompleted(
           progress
             .filter((p) => p.status === 'mastered')
@@ -63,7 +75,7 @@ export function useCourse() {
       }
     })();
     return () => controller.abort();
-  }, []);
+  }, [version]);
 
   // Show the letter as done right away, then save it. If saving fails, undo it.
   const markCompleted = useCallback(
@@ -76,5 +88,5 @@ export function useCourse() {
     [lessons],
   );
 
-  return { lessons, completed, markCompleted, loading, error };
+  return { lessons, completed, markCompleted, exam, setExam, loading, error, reload };
 }

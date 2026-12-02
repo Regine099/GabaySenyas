@@ -29,3 +29,16 @@ export async function getLessonSigns(lessonId: number, signal?: AbortSignal): Pr
     image: s.demo_media_url ?? '',
   }));
 }
+
+/** A lesson package: one lesson and all of its signs. */
+export type LessonSummary = {
+  id: number;
+  title: string;
+  description: string;
+  difficulty_level: number;
+  signs_total: number;
+};
+
+export function listLessons(signal?: AbortSignal) {
+  return apiGet<LessonSummary[]>('/lessons', signal);
+}

@@ -2,14 +2,17 @@ import Header from '../../components/Header';
 import Sidebar from '../../components/Sidebar';
 import LessonView from '../../components/LessonView';
 import PracticeView from '../../components/PracticeView';
+import ExamProgressBar from '../../components/ExamProgressBar';
+import type { ExamProgress } from '../../api/progress';
 import type { Lesson } from '../../data/lessons';
 import { useCourse } from '../../lib/useCourse';
 import { useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 
 type Tab = 'lesson' | 'practice';
 
 export default function App() {
-  const { lessons, completed, markCompleted, loading, error } = useCourse();
+  const { lessons, completed, markCompleted, exam, loading, error } = useCourse();
   if (loading || error) {
     return (
       <div className="grid min-h-screen place-items-center p-6 text-center font-bold text-muted">
@@ -17,16 +20,18 @@ export default function App() {
       </div>
     );
   }
-  return <LearnContent lessons={lessons} completed={completed} markCompleted={markCompleted} />;
+  if (lessons.length === 0) return <Navigate to="/home" replace />; // no class joined yet
+  return <LearnContent lessons={lessons} completed={completed} markCompleted={markCompleted} exam={exam} />;
 }
 
 interface ContentProps {
   lessons: Lesson[];
   completed: string[];
   markCompleted: (letter: string) => void;
+  exam: ExamProgress | null;
 }
 
-function LearnContent({ lessons: LESSONS, completed, markCompleted }: ContentProps) {
+function LearnContent({ lessons: LESSONS, completed, markCompleted, exam }: ContentProps) {
   // ?letter=G (from "Continue" on My courses) opens that letter, if it's unlocked.
   const [index, setIndex] = useState(() => {
     const wanted = new URLSearchParams(window.location.search).get('letter')?.toUpperCase();
@@ -40,6 +45,7 @@ function LearnContent({ lessons: LESSONS, completed, markCompleted }: ContentPro
   // A letter unlocks only after the previous letter is completed (A is always open).
   const isUnlocked = (i: number) => i === 0 || completed.includes(LESSONS[i - 1].letter);
   const nextLocked = index < LESSONS.length - 1 && !isUnlocked(index + 1);
+  const allDone = LESSONS.every((l) => completed.includes(l.letter));
 
   const go = (i: number) => {
     if (!isUnlocked(i)) return;
@@ -90,6 +96,7 @@ function LearnContent({ lessons: LESSONS, completed, markCompleted }: ContentPro
             )}
 
             <div className="mt-6 border-t border-line pt-5 sm:mt-8">
+              <ExamProgressBar exam={exam} unlocked={allDone} className="mb-4" />
               <div className="flex items-center justify-between gap-3">
                 <button
                   type="button"
@@ -105,14 +112,28 @@ function LearnContent({ lessons: LESSONS, completed, markCompleted }: ContentPro
                       Complete “{lesson.letter}” to unlock the next letter
                     </span>
                   )}
-                  <button
-                    type="button"
-                    disabled={index === LESSONS.length - 1 || nextLocked}
-                    onClick={() => go(index + 1)}
-                    className="whitespace-nowrap rounded-lg bg-teal-brand px-5 py-2.5 text-sm font-extrabold text-white hover:brightness-95 disabled:opacity-40"
-                  >
-                    Next letter ›
-                  </button>
+                  {index < LESSONS.length - 1 ? (
+                    <button
+                      type="button"
+                      disabled={nextLocked}
+                      onClick={() => go(index + 1)}
+                      className="whitespace-nowrap rounded-lg bg-teal-brand px-5 py-2.5 text-sm font-extrabold text-white hover:brightness-95 disabled:opacity-40"
+                    >
+                      Next letter ›
+                    </button>
+                  ) : allDone ? (
+                    // The practical exam lives at the end of the lessons, unlocked once every letter is complete.
+                    <Link
+                      to="/exam"
+                      className="whitespace-nowrap rounded-lg bg-teal-brand px-5 py-2.5 text-sm font-extrabold text-white hover:brightness-95"
+                    >
+                      Practical exam ›
+                    </Link>
+                  ) : (
+                    <span className="whitespace-nowrap rounded-lg bg-teal-brand px-5 py-2.5 text-sm font-extrabold text-white opacity-40">
+                      Practical exam ›
+                    </span>
+                  )}
                 </div>
               </div>
               {nextLocked && (

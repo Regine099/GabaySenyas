@@ -1,7 +1,9 @@
-// Learner home after sign-in: welcome, "continue where you left off", and the course list.
+// Learner home after sign-in: welcome, "continue where you left off", and the course list ending in a Join class card.
+// With no class joined (or no lesson deployed to their classes) it shows only the Join class card.
 import { Link } from 'react-router-dom';
-import Header from '../../components/Header';
 import { useCourse } from '../../lib/useCourse';
+import JoinClassCard from '../../components/JoinClassCard';
+import ExamProgressBar from '../../components/ExamProgressBar';
 import { getUser } from '../../lib/session';
 
 type Course = {
@@ -11,27 +13,36 @@ type Course = {
   badge: string;
   lessons: number;
   done: number;
-  locked: boolean;
-  lockedNote?: string;
 };
 
-function LockIcon({ className = 'size-4' }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" className={className} fill="currentColor">
-      <path d="M8 1a3 3 0 0 0-3 3v2H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-1V4a3 3 0 0 0-3-3Zm-1.5 5V4a1.5 1.5 0 1 1 3 0v2h-3Z" />
-    </svg>
-  );
-}
-
 export default function Dashboard() {
-  const { lessons: LESSONS, completed, loading, error } = useCourse();
+  const { lessons: LESSONS, completed, exam, loading, error, reload } = useCourse();
   const user = getUser();
   const firstName = user?.name.trim().split(/\s+/)[0] || 'there';
 
   if (loading || error) {
     return (
-      <div className="grid min-h-screen place-items-center p-6 text-center font-bold text-muted">
+      <div className="grid min-h-[60vh] place-items-center p-6 text-center font-bold text-muted">
         {error || 'Loading your courses…'}
+      </div>
+    );
+  }
+
+  if (LESSONS.length === 0) {
+    return (
+      <div className="flex flex-col">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
+          <p className="text-sm font-extrabold uppercase tracking-[0.14em] text-teal-brand">My courses</p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
+            Welcome, {firstName}!
+          </h1>
+          <p className="mt-1 text-muted">
+            You don't have any lessons yet. Ask your FSL Teacher for a class code and join their class to start.
+          </p>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <JoinClassCard onJoined={reload} />
+          </div>
+        </main>
       </div>
     );
   }
@@ -51,33 +62,11 @@ export default function Dashboard() {
       badge: 'A–Z',
       lessons: total,
       done: doneCount,
-      locked: false,
-    },
-    {
-      level: 'Intermediate',
-      title: 'Everyday Words',
-      description: 'Common words and greetings used in daily conversation.',
-      badge: 'Aa',
-      lessons: 0,
-      done: 0,
-      locked: true,
-      lockedNote: 'Unlocks after Beginner',
-    },
-    {
-      level: 'Advanced',
-      title: 'Phrases and Sentences',
-      description: 'Put signs together into short phrases and sentences.',
-      badge: '¶',
-      lessons: 0,
-      done: 0,
-      locked: true,
-      lockedNote: 'Unlocks after Intermediate',
     },
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface">
-      <Header completed={doneCount} total={total} />
+    <div className="flex flex-col">
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
         {/* welcome */}
@@ -153,57 +142,44 @@ export default function Dashboard() {
               return (
                 <article
                   key={c.level}
-                  className={`flex flex-col rounded-2xl border border-line bg-white p-5 shadow-sm ${c.locked ? 'opacity-75' : ''}`}
+                  className="flex flex-col rounded-2xl border border-line bg-white p-5 shadow-sm"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <span
-                      className={`grid size-12 place-items-center rounded-xl text-lg font-extrabold ${
-                        c.locked ? 'bg-slate-100 text-slate-400' : 'bg-teal-soft text-teal-brand'
-                      }`}
-                    >
+                    <span className="grid size-12 place-items-center rounded-xl bg-teal-soft text-lg font-extrabold text-teal-brand">
                       {c.badge}
                     </span>
-                    {c.locked ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500">
-                        <LockIcon className="size-3" /> Locked
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-700">
-                        {coursePct === 100 ? 'Completed' : started ? 'In progress' : 'Not started'}
-                      </span>
-                    )}
+                    <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-700">
+                      {coursePct === 100 ? 'Completed' : started ? 'In progress' : 'Not started'}
+                    </span>
                   </div>
 
                   <p className="mt-4 text-[11px] font-bold uppercase tracking-widest text-teal-brand">{c.level}</p>
                   <h3 className="mt-1 text-lg font-extrabold text-navy-900">{c.title}</h3>
                   <p className="mt-1 flex-1 text-sm leading-6 text-muted">{c.description}</p>
 
-                  {c.locked ? (
-                    <p className="mt-5 flex items-center gap-1.5 border-t border-line pt-4 text-sm font-bold text-slate-400">
-                      <LockIcon className="size-3.5" /> {c.lockedNote}
-                    </p>
-                  ) : (
-                    <div className="mt-5 border-t border-line pt-4">
-                      <div className="flex items-center justify-between text-xs font-bold text-muted">
-                        <span>{c.lessons} lessons</span>
-                        <span>{coursePct}%</span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
-                        <div className="h-full rounded-full bg-teal-brand" style={{ width: `${coursePct}%` }} />
-                      </div>
-                      <Link
-                        to={next ? `/learn?letter=${next.letter}` : '/learn'}
-                        className="mt-4 inline-flex w-full items-center justify-center rounded-lg bg-navy-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-navy-800"
-                      >
-                        {coursePct === 100 ? 'Review' : started ? 'Continue' : 'Start course'}
-                      </Link>
+                  <div className="mt-5 border-t border-line pt-4">
+                    <div className="flex items-center justify-between text-xs font-bold text-muted">
+                      <span>{c.lessons} lessons</span>
+                      <span>{coursePct}%</span>
                     </div>
-                  )}
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
+                      <div className="h-full rounded-full bg-teal-brand" style={{ width: `${coursePct}%` }} />
+                    </div>
+                    <ExamProgressBar exam={exam} unlocked={coursePct === 100} className="mt-3" />
+                    <Link
+                      to={next ? `/learn?letter=${next.letter}` : '/learn'}
+                      className="mt-4 inline-flex w-full items-center justify-center rounded-lg bg-navy-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-navy-800"
+                    >
+                      {coursePct === 100 ? 'Review' : started ? 'Continue' : 'Start course'}
+                    </Link>
+                  </div>
                 </article>
               );
             })}
+            <JoinClassCard onJoined={reload} />
           </div>
         </section>
+
       </main>
     </div>
   );
