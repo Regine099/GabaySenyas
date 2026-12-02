@@ -8,6 +8,7 @@ const REQUIRED_STREAK = 12;
 const MIN_CONFIDENCE = 0.85; // the bar only moves when the model is at least this sure of the right letter
 const MISS_PENALTY = 3; // a single wrong prediction takes this much off the hold
 const MAX_MISSES = 2; // this many wrong predictions in a row resets the hold to 0
+const CELEBRATION_MS = 2000; // how long the "recognized" indicator stays on the camera
 
 interface Props {
   lesson: Lesson;
@@ -76,11 +77,21 @@ export default function PracticeView({ lesson, onCompleted, target }: Props) {
     }
   }, [live.predictions, lesson.letter, isCompleted, setStreak]);
 
+  // Flashy "recognized!" burst over the camera. It has its own timer instead of reading isCompleted,
+  // because the exam moves to the next letter right away and the celebration should still play out.
+  const [celebration, setCelebration] = useState<{ key: number } | null>(null);
+  useEffect(() => {
+    if (!celebration) return;
+    const t = window.setTimeout(() => setCelebration(null), CELEBRATION_MS);
+    return () => window.clearTimeout(t);
+  }, [celebration]);
+
   // Accept automatically once the sign has been held long enough.
   useEffect(() => {
     if (streak >= REQUIRED_STREAK && !isCompleted) {
       onCompleted(lesson.letter);
       setCompletedId(lesson.id);
+      setCelebration({ key: Date.now() });
     }
   }, [streak, isCompleted, lesson.letter, lesson.id, onCompleted]);
 
@@ -152,6 +163,7 @@ export default function PracticeView({ lesson, onCompleted, target }: Props) {
               <div className="pointer-events-none absolute inset-[12%] rounded-2xl border-2 border-dashed border-white/50" />
               {tracker === 'loading' && <Overlay>Loading hand tracking…</Overlay>}
               {tracker === 'error' && <Overlay>{trackerError || 'Could not load hand tracking.'}</Overlay>}
+              {celebration && <Celebration key={celebration.key} />}
               {/* Phones: the status panel sits below the camera, out of view while signing,
                   so mirror the essentials on top of the video. */}
               {tracker === 'ready' && (
@@ -302,6 +314,23 @@ export default function PracticeView({ lesson, onCompleted, target }: Props) {
             </p>
           )}
         </section>
+      </div>
+    </div>
+  );
+}
+
+// Simple "recognized" indicator: a green outline around the camera and a badge in the middle.
+function Celebration() {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-10" role="status" aria-live="assertive">
+      <div className="absolute inset-0 shadow-[inset_0_0_0_4px_rgb(52,211,153)]" />
+      <div className="absolute inset-0 grid place-items-center">
+        <span className="flex items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-1.5 text-sm font-extrabold text-white shadow-lg">
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
+            <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Recognized
+        </span>
       </div>
     </div>
   );
