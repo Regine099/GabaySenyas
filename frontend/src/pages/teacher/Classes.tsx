@@ -19,6 +19,36 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
+function CopyCodeButton({ code }: { code: string }) {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  useEffect(() => {
+    if (status === 'idle') return;
+    const timer = setTimeout(() => setStatus('idle'), 2000);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setStatus('copied');
+    } catch {
+      setStatus('failed');
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={`Copy class code ${code}`}
+      className={`${BTN} ml-2 border border-line bg-white py-1 text-navy-900 hover:bg-slate-50`}
+    >
+      <span aria-live="polite">{status === 'copied' ? 'Copied!' : status === 'failed' ? 'Copy failed' : 'Copy'}</span>
+    </button>
+  );
+}
+
 export default function Classes() {
   const [classes, setClasses] = useState<ClassRoom[]>([]);
   const [lessons, setLessons] = useState<LessonSummary[]>([]);
@@ -231,6 +261,7 @@ function ClassCard({
         <span className="rounded-md bg-navy-900 px-2 py-0.5 font-mono text-base font-bold tracking-[0.2em] text-white">
           {classRoom.join_code}
         </span>
+        <CopyCodeButton code={classRoom.join_code} />
       </p>
       {classRoom.description && <p className="mt-1 text-sm text-muted">{classRoom.description}</p>}
 

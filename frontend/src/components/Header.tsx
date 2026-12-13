@@ -4,14 +4,15 @@ import UserMenu from './UserMenu';
 import { getUser, homePathFor } from '../lib/session';
 
 interface Props {
-  completed: number;
+  // Progress by strength, 0-100 (100 only when every letter is mastered).
+  mastery: number;
+  mastered: number;
   total: number;
 }
 
 // backTo: shows a back arrow linking there (omitted on the My courses page itself).
-// Course progress is shown only when completed/total are given (learner pages, not admin pages).
-export default function Header({ completed, total, backTo }: Partial<Props> & { backTo?: string }) {
-  const progress = completed !== undefined && total !== undefined ? { completed, total } : null;
+// Course progress is shown only when it's given (learner pages, not admin pages).
+export default function Header({ progress, backTo }: { progress?: Props | null; backTo?: string }) {
   const [logoOk, setLogoOk] = useState(true);
   const user = getUser();
   const homePath = user ? homePathFor(user) : '/';
@@ -51,17 +52,24 @@ export default function Header({ completed, total, backTo }: Partial<Props> & { 
   );
 }
 
-function CourseProgress({ completed, total, className }: Props & { className: string }) {
+function CourseProgress({ mastery, mastered, total, className }: Props & { className: string }) {
   return (
     <div className={className}>
       <div className="mb-1 flex items-center justify-between text-[11px] font-bold uppercase tracking-widest text-muted">
-        <span>Course progress</span>
-        <span className="text-sm normal-case tracking-normal text-navy-900">
-          {completed}/{total}
+        <span>Mastery</span>
+        <span className="text-sm normal-case tracking-normal text-navy-900" title={`${mastered} of ${total} letters mastered`}>
+          {mastery}%
         </span>
       </div>
-      <div className="h-1.5 rounded-full bg-line" role="progressbar" aria-valuenow={completed} aria-valuemax={total}>
-        <div className="h-full rounded-full bg-teal-brand transition-all" style={{ width: `${(completed / total) * 100}%` }} />
+      <div
+        className="h-1.5 rounded-full bg-line"
+        role="progressbar"
+        aria-label={`Mastery ${mastery}%, ${mastered} of ${total} letters mastered`}
+        aria-valuenow={mastery}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div className="h-full rounded-full bg-teal-brand transition-all" style={{ width: `${mastery}%` }} />
       </div>
     </div>
   );

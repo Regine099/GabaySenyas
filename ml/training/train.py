@@ -1,6 +1,6 @@
 """Train, evaluate and export the sign recognition model.
 
-    python ml/training/train.py                      # all labels in ml/data/landmarks
+    python ml/training/train.py                      # images + webcam recordings, all labels
     python ml/training/train.py --arch cnn           # compare architectures
     python ml/training/train.py --labels A,B,C,L,J   # subset
     python ml/training/train.py --test-signers S05,S06   # explicit held-out signers
@@ -24,8 +24,8 @@ from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
 from augment import augment, eval_track
-from common import LANDMARKS_DIR, MODELS_DIR, pp
-from dataset import describe, load_samples, split_samples
+from common import MODELS_DIR, pp
+from dataset import DEFAULT_ROOTS, describe, load_samples, split_samples
 from model import ARCHITECTURES, SignClassifier, WithSoftmax
 
 
@@ -109,7 +109,8 @@ def plot_confusion(cm, classes, path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--data", default=str(LANDMARKS_DIR))
+    ap.add_argument("--data", nargs="+", default=[str(p) for p in DEFAULT_ROOTS],
+                    help="one or more landmark folders, added together (default: images + webcam recordings)")
     ap.add_argument("--labels", help="comma-separated subset of labels")
     ap.add_argument("--arch", choices=ARCHITECTURES, default="gru")
     ap.add_argument("--hidden", type=int, default=128)
@@ -132,7 +133,7 @@ def main():
     from pathlib import Path
 
     labels = [s.strip().upper() for s in args.labels.split(",")] if args.labels else None
-    samples = load_samples(Path(args.data), labels)
+    samples = load_samples([Path(d) for d in args.data], labels)
     classes = sorted({s.label for s in samples})
     class_idx = {c: i for i, c in enumerate(classes)}
     splits = split_samples(samples, args.val_frac, args.test_frac, args.seed,
@@ -205,6 +206,12 @@ def main():
         "per_class": classification_report(y, pred, labels=range(len(classes)), target_names=classes,
                                            output_dict=True, zero_division=0),
         "signer_independent": data_info["signer_independent"],
+        # Accuracy on each kind of test sample: "webcam" is closest to how the app is used.
+        "test_accuracy_by_kind": {
+            kind: float((pred[idx] == y[idx]).mean())
+            for kind in sorted({s.kind for s in splits["test"]})
+            if len(idx := np.array([i for i, s in enumerate(splits["test"]) if s.kind == kind]))
+        },
     }
     pairs = [(classes[i], classes[j], int(cm[i, j])) for i in range(len(classes))
              for j in range(len(classes)) if i != j and cm[i, j]]
@@ -236,7 +243,9 @@ def main():
         f"(best val macro-F1 {best_f1:.3f} @ epoch {best_epoch})\n"
         f"Confident (>= {args.confidence_min}): {metrics['test_fraction_confident']:.1%} of test, "
         f"accuracy among those {metrics['test_accuracy_when_confident'] or 0:.3f}\n"
-        f"Signer-independent split: {data_info['signer_independent']}\n\n"
+        f"Signer-independent split: {data_info['signer_independent']}\n"
+        + "".join(f"Test accuracy on {k} samples: {a:.3f}\n" for k, a in metrics["test_accuracy_by_kind"].items())
+        + "\n"
         f"{report}\nMost confused (true -> predicted: count):\n"
         + "\n".join(f"  {a} -> {b}: {n}" for a, b, n in pairs[:15]) + "\n"
     )

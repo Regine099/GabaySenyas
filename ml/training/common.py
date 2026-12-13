@@ -12,7 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ML_DIR = ROOT / "ml"
 DATA_DIR = ML_DIR / "data"
-LANDMARKS_DIR = DATA_DIR / "landmarks"   # <LABEL>/<sample_id>.json  (the training input)
+LANDMARKS_DIR = DATA_DIR / "landmarks"   # <LABEL>/<sample_id>.json  (webcam/video recordings)
+IMAGE_LANDMARKS_DIR = DATA_DIR / "landmarks_images"   # same layout, from the image dataset
 REPORTS_DIR = DATA_DIR / "reports"
 MODELS_DIR = ML_DIR / "models"
 

@@ -1,5 +1,5 @@
 {
-  "version": "gru-20261123-182323",
+  "version": "gru-spread",
   "architecture": "gru",
   "hyperparameters": {
     "labels": null,
@@ -45,118 +45,118 @@
     "Y",
     "Z"
   ],
-  "preprocessing_version": "1",
+  "preprocessing_version": "2",
   "input": {
     "name": "features",
     "T": 32,
-    "feat": 87
+    "feat": 91
   },
   "output": {
     "name": "probs"
   },
   "metrics": {
-    "test_accuracy": 0.9297629499561019,
-    "test_macro_f1": 0.9319397161849297,
-    "best_val_macro_f1": 0.9396707291420824,
-    "best_epoch": 27,
+    "test_accuracy": 0.9880647911338448,
+    "test_macro_f1": 0.9886006942420238,
+    "best_val_macro_f1": 0.9906843055799652,
+    "best_epoch": 19,
     "confidence_min": 0.7,
-    "test_fraction_confident": 0.7945566286215979,
-    "test_accuracy_when_confident": 0.9646408839779006,
+    "test_fraction_confident": 0.9923273657289002,
+    "test_accuracy_when_confident": 0.993127147766323,
     "per_class": {
       "A": {
         "precision": 1.0,
         "recall": 1.0,
         "f1-score": 1.0,
-        "support": 39.0
+        "support": 43.0
       },
       "B": {
-        "precision": 0.96,
-        "recall": 1.0,
-        "f1-score": 0.9795918367346939,
-        "support": 48.0
+        "precision": 1.0,
+        "recall": 0.9607843137254902,
+        "f1-score": 0.98,
+        "support": 51.0
       },
       "C": {
         "precision": 1.0,
-        "recall": 0.9565217391304348,
-        "f1-score": 0.9777777777777777,
-        "support": 46.0
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 49.0
       },
       "D": {
-        "precision": 0.9722222222222222,
-        "recall": 0.9459459459459459,
-        "f1-score": 0.958904109589041,
-        "support": 37.0
+        "precision": 0.95,
+        "recall": 0.95,
+        "f1-score": 0.95,
+        "support": 40.0
       },
       "E": {
-        "precision": 0.975,
-        "recall": 1.0,
-        "f1-score": 0.9873417721518988,
-        "support": 39.0
+        "precision": 1.0,
+        "recall": 0.9761904761904762,
+        "f1-score": 0.9879518072289156,
+        "support": 42.0
       },
       "F": {
-        "precision": 0.9333333333333333,
-        "recall": 0.9545454545454546,
-        "f1-score": 0.9438202247191011,
-        "support": 44.0
+        "precision": 0.9591836734693877,
+        "recall": 1.0,
+        "f1-score": 0.9791666666666666,
+        "support": 47.0
       },
       "G": {
-        "precision": 0.96875,
+        "precision": 1.0,
         "recall": 1.0,
-        "f1-score": 0.9841269841269841,
+        "f1-score": 1.0,
         "support": 31.0
       },
       "H": {
         "precision": 1.0,
-        "recall": 0.9047619047619048,
-        "f1-score": 0.95,
-        "support": 42.0
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 41.0
       },
       "I": {
-        "precision": 0.9782608695652174,
+        "precision": 1.0,
         "recall": 1.0,
-        "f1-score": 0.989010989010989,
+        "f1-score": 1.0,
         "support": 45.0
       },
       "J": {
         "precision": 1.0,
         "recall": 1.0,
         "f1-score": 1.0,
-        "support": 27.0
+        "support": 28.0
       },
       "K": {
         "precision": 1.0,
-        "recall": 0.9722222222222222,
-        "f1-score": 0.9859154929577465,
+        "recall": 1.0,
+        "f1-score": 1.0,
         "support": 36.0
       },
       "L": {
-        "precision": 1.0,
+        "precision": 0.9782608695652174,
         "recall": 1.0,
-        "f1-score": 1.0,
+        "f1-score": 0.989010989010989,
         "support": 45.0
       },
       "M": {
-        "precision": 0.7213114754098361,
-        "recall": 1.0,
-        "f1-score": 0.8380952380952381,
-        "support": 44.0
+        "precision": 0.98,
+        "recall": 0.98,
+        "f1-score": 0.98,
+        "support": 50.0
       },
       "N": {
         "precision": 1.0,
-        "recall": 0.8043478260869565,
-        "f1-score": 0.891566265060241,
-        "support": 46.0
+        "recall": 0.9574468085106383,
+        "f1-score": 0.9782608695652174,
+        "support": 47.0
       },
       "O": {
         "precision": 1.0,
-        "recall": 0.9777777777777777,
-        "f1-score": 0.9887640449438202,
-        "support": 45.0
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 44.0
       },
       "P": {
-        "precision": 0.9166666666666666,
+        "precision": 1.0,
         "recall": 1.0,
-        "f1-score": 0.9565217391304348,
+        "f1-score": 1.0,
         "support": 44.0
       },
       "Q": {
@@ -166,183 +166,196 @@
         "support": 41.0
       },
       "R": {
-        "precision": 0.90625,
-        "recall": 0.6444444444444445,
-        "f1-score": 0.7532467532467533,
-        "support": 45.0
-      },
-      "S": {
-        "precision": 0.9714285714285714,
-        "recall": 0.7906976744186046,
-        "f1-score": 0.8717948717948718,
-        "support": 43.0
-      },
-      "T": {
-        "precision": 0.6615384615384615,
-        "recall": 1.0,
-        "f1-score": 0.7962962962962963,
-        "support": 43.0
-      },
-      "U": {
-        "precision": 0.7457627118644068,
-        "recall": 0.88,
-        "f1-score": 0.8073394495412844,
-        "support": 50.0
-      },
-      "V": {
-        "precision": 0.8775510204081632,
-        "recall": 0.9772727272727273,
-        "f1-score": 0.9247311827956989,
+        "precision": 0.9767441860465116,
+        "recall": 0.9545454545454546,
+        "f1-score": 0.9655172413793104,
         "support": 44.0
       },
-      "W": {
-        "precision": 0.9818181818181818,
+      "S": {
+        "precision": 0.9545454545454546,
         "recall": 1.0,
-        "f1-score": 0.9908256880733946,
-        "support": 54.0
+        "f1-score": 0.9767441860465116,
+        "support": 42.0
+      },
+      "T": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 44.0
+      },
+      "U": {
+        "precision": 0.9655172413793104,
+        "recall": 1.0,
+        "f1-score": 0.9824561403508771,
+        "support": 56.0
+      },
+      "V": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 49.0
+      },
+      "W": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 55.0
       },
       "X": {
-        "precision": 1.0,
-        "recall": 0.5384615384615384,
-        "f1-score": 0.7,
-        "support": 52.0
+        "precision": 0.9615384615384616,
+        "recall": 0.9803921568627451,
+        "f1-score": 0.970873786407767,
+        "support": 51.0
       },
       "Y": {
         "precision": 1.0,
-        "recall": 0.9811320754716981,
-        "f1-score": 0.9904761904761905,
-        "support": 53.0
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 52.0
       },
       "Z": {
-        "precision": 0.9642857142857143,
-        "recall": 0.9642857142857143,
-        "f1-score": 0.9642857142857143,
+        "precision": 0.9814814814814815,
+        "recall": 0.9464285714285714,
+        "f1-score": 0.9636363636363636,
         "support": 56.0
       },
-      "accuracy": 0.9297629499561019,
+      "accuracy": 0.9880647911338448,
       "macro avg": {
-        "precision": 0.9436222780207992,
-        "recall": 0.9343237324932855,
-        "f1-score": 0.9319397161849297,
-        "support": 1139.0
+        "precision": 0.9887412064625317,
+        "recall": 0.9886841454332068,
+        "f1-score": 0.9886006942420238,
+        "support": 1173.0
       },
       "weighted avg": {
-        "precision": 0.9422171299364649,
-        "recall": 0.9297629499561019,
-        "f1-score": 0.9284170472921729,
-        "support": 1139.0
+        "precision": 0.9882706010904668,
+        "recall": 0.9880647911338448,
+        "f1-score": 0.9880480156664385,
+        "support": 1173.0
       }
     },
-    "signer_independent": false
+    "signer_independent": false,
+    "test_accuracy_by_kind": {
+      "image": 0.9894551845342706,
+      "webcam": 0.9428571428571428
+    }
   },
   "data": {
     "train": {
-      "n": 5693,
+      "n": 5865,
       "per_label": {
-        "A": 200,
-        "B": 241,
-        "C": 230,
-        "D": 186,
-        "E": 195,
-        "F": 219,
+        "A": 212,
+        "B": 255,
+        "C": 244,
+        "D": 200,
+        "E": 209,
+        "F": 234,
         "G": 154,
-        "H": 207,
+        "H": 208,
         "I": 226,
         "J": 139,
-        "K": 180,
+        "K": 179,
         "L": 226,
-        "M": 221,
+        "M": 249,
         "N": 230,
         "O": 220,
         "P": 220,
-        "Q": 207,
+        "Q": 208,
         "R": 224,
-        "S": 213,
-        "T": 219,
-        "U": 252,
-        "V": 218,
+        "S": 214,
+        "T": 218,
+        "U": 280,
+        "V": 248,
         "W": 271,
         "X": 257,
-        "Y": 261,
+        "Y": 263,
         "Z": 277
       },
       "per_kind": {
-        "image": 5693
+        "webcam": 174,
+        "image": 5691
       },
-      "signers": []
+      "signers": [
+        "S01"
+      ]
     },
     "val": {
-      "n": 1139,
+      "n": 1173,
       "per_label": {
-        "A": 39,
-        "B": 48,
-        "C": 46,
-        "D": 37,
-        "E": 39,
-        "F": 44,
-        "G": 31,
-        "H": 42,
-        "I": 45,
-        "J": 28,
-        "K": 35,
-        "L": 45,
-        "M": 44,
-        "N": 47,
-        "O": 44,
-        "P": 44,
-        "Q": 42,
-        "R": 44,
-        "S": 42,
-        "T": 44,
-        "U": 50,
-        "V": 44,
-        "W": 55,
-        "X": 51,
-        "Y": 53,
-        "Z": 56
-      },
-      "per_kind": {
-        "image": 1139
-      },
-      "signers": []
-    },
-    "test": {
-      "n": 1139,
-      "per_label": {
-        "A": 39,
-        "B": 48,
-        "C": 46,
-        "D": 37,
-        "E": 39,
-        "F": 44,
+        "A": 43,
+        "B": 51,
+        "C": 49,
+        "D": 40,
+        "E": 42,
+        "F": 46,
         "G": 31,
         "H": 42,
         "I": 45,
         "J": 27,
         "K": 36,
         "L": 45,
-        "M": 44,
+        "M": 50,
         "N": 46,
         "O": 45,
         "P": 44,
         "Q": 41,
         "R": 45,
-        "S": 43,
-        "T": 43,
-        "U": 50,
-        "V": 44,
+        "S": 42,
+        "T": 44,
+        "U": 56,
+        "V": 49,
         "W": 54,
         "X": 52,
-        "Y": 53,
+        "Y": 52,
         "Z": 56
       },
       "per_kind": {
-        "image": 1139
+        "webcam": 31,
+        "image": 1142
       },
-      "signers": []
+      "signers": [
+        "S01"
+      ]
+    },
+    "test": {
+      "n": 1173,
+      "per_label": {
+        "A": 43,
+        "B": 51,
+        "C": 49,
+        "D": 40,
+        "E": 42,
+        "F": 47,
+        "G": 31,
+        "H": 41,
+        "I": 45,
+        "J": 28,
+        "K": 36,
+        "L": 45,
+        "M": 50,
+        "N": 47,
+        "O": 44,
+        "P": 44,
+        "Q": 41,
+        "R": 44,
+        "S": 42,
+        "T": 44,
+        "U": 56,
+        "V": 49,
+        "W": 55,
+        "X": 51,
+        "Y": 52,
+        "Z": 56
+      },
+      "per_kind": {
+        "webcam": 35,
+        "image": 1138
+      },
+      "signers": [
+        "S01"
+      ]
     },
     "signer_independent": false
   },
-  "trained_at": "2026-11-23T18:23:25",
-  "train_seconds": 545.0
+  "trained_at": "2026-12-13T00:52:50",
+  "train_seconds": 425.6
 }

@@ -148,6 +148,7 @@ def test_joined_classes_report_progress_per_lesson(client):
     client.post(f"/api/v1/progress/me/signs/{a}/complete", headers=signer)
     lesson = client.get(f"{URL}/joined", headers=signer).json()["data"][0]["lessons"][0]
     assert (lesson["signs_completed"], lesson["signs_total"]) == (1, 2)
+    assert lesson["mastery"] == 17 and lesson["signs_mastered"] == 0
 
 
 def test_delete_class(client):
@@ -182,6 +183,8 @@ def test_teacher_sees_student_progress(client):
     assert student["name"] == "learner" and student["signs_completed"] == 1
     [lesson] = student["lessons"]
     assert lesson["id"] == 1 and lesson["signs_completed"] == 1
+    # Progress by strength: 1 of 2 signs learned without a box yet (counts as Weak) = 1/(3*2).
+    assert (student["mastery"], student["signs_mastered"], lesson["mastery"]) == (17, 0, 17)
     assert lesson["exam"]["best_passed"] is None and lesson["exam"]["results"] == []
 
     # Once the signer finishes the practical exam, the teacher sees the result.

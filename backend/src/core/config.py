@@ -28,6 +28,9 @@ class Settings:
     confidence_min: float = float(os.getenv("CONFIDENCE_MIN", "0.7"))
     dev_recognition: bool = _bool("DEV_RECOGNITION", False)  # dev-only /api/v1/dev/recognize
     max_sequence_frames: int = 240  # ~8 s at 30 fps
+    # Dev only: when set (e.g. ../ml/data/app_captures), every live-recognition request is saved there
+    # with its predictions, to compare what the app sends with the training recordings. Landmarks only.
+    dev_capture_dir: str = os.getenv("DEV_CAPTURE_DIR", "")
 
 
 settings = Settings()
