@@ -8,16 +8,47 @@ const REQUIRED_STREAK = 12;
 const MIN_CONFIDENCE = 0.85; // the bar only moves when the model is at least this sure of the right letter
 const MISS_PENALTY = 3; // a single wrong prediction takes this much off the hold
 const MAX_MISSES = 2; // this many wrong predictions in a row resets the hold to 0
+// Confusion: a wrong letter seen at least this often, at least this sure, is reported with the attempt.
+const CONFUSION_MIN_COUNT = 3;
+const CONFUSION_MIN_CONFIDENCE = 0.6;
 const CELEBRATION_MS = 2000; // how long the "recognized" indicator stays on the camera
+
+export interface AttemptStats {
+  // From the first confident read of the right letter to the accept. The model often shows another
+  // letter for a moment while it settles on the sign; that settling time isn't counted.
+  timeMs: number;
+  // Times a hold that had started dropped back to 0.
+  resets: number;
+  // Mean confidence of the predictions that were the right letter, or null if there were none.
+  avgConfidence: number | null;
+  // The wrong letter the camera saw most during this attempt, if it was seen often enough.
+  confusedWith: string | null;
+  // The learner opened the hidden guide picture (only possible with hideReference).
+  hintUsed: boolean;
+}
+
+/** The camera's most frequent wrong letter, given counts of each. */
+export function topConfusion(wrong: Record<string, number>): string | null {
+  let best: string | null = null;
+  for (const [label, n] of Object.entries(wrong)) {
+    if (n >= CONFUSION_MIN_COUNT && (best === null || n > wrong[best])) best = label;
+  }
+  return best;
+}
 
 interface Props {
   lesson: Lesson;
-  onCompleted: (letter: string) => void;
+  // stats measure this attempt: from the first prediction (hand seen) to acceptance.
+  onCompleted: (letter: string, stats: AttemptStats) => void;
   // Replaces the reference-picture card (the practical exam shows the word to spell instead, with no picture).
   target?: ReactNode;
+  // Shown after acceptance in place of the default "complete" message (the adaptive result panel).
+  result?: ReactNode;
+  // Mastering: hide the guide picture behind a "Show hint" button; opening it is reported as hintUsed.
+  hideReference?: boolean;
 }
 
-export default function PracticeView({ lesson, onCompleted, target }: Props) {
+export default function PracticeView({ lesson, onCompleted, target, result, hideReference = false }: Props) {
   const {
     videoRef,
     canvasRef,
@@ -50,10 +81,32 @@ export default function PracticeView({ lesson, onCompleted, target }: Props) {
     [lesson.id],
   );
   const missesRef = useRef(0);
+  // Read inside the prediction effect without re-running it when the hold changes.
+  const streakRef = useRef(0);
+  useEffect(() => {
+    streakRef.current = streak;
+  });
+  // This attempt's measurements; restart with each new step and with "practice again".
+  const freshStats = () => ({ start: 0, resets: 0, confSum: 0, confN: 0, wrong: {} as Record<string, number>, hint: false });
+  const statsRef = useRef(freshStats());
+  const resetHold = useCallback(() => {
+    if (streakRef.current > 0) statsRef.current.resets += 1;
+    streakRef.current = 0;
+    setStreak(() => 0);
+  }, [setStreak]);
+
+  // The guide picture, when hideReference: hidden again for every new letter.
+  const [hintShown, setHintShown] = useState(false);
+  useEffect(() => setHintShown(false), [lesson.id]);
+  const showHint = () => {
+    setHintShown(true);
+    statsRef.current.hint = true;
+  };
 
   useEffect(() => {
     missesRef.current = 0;
-  }, [lesson.id]);
+    statsRef.current = freshStats();
+  }, [lesson.id, isCompleted]);
 
   // Build up the hold with correct predictions. One shaky wrong prediction only knocks it back;
   // wrong predictions in a row, a handshape change (predictions cleared), or losing the hand reset it.
@@ -62,20 +115,29 @@ export default function PracticeView({ lesson, onCompleted, target }: Props) {
     const top = live.predictions[0];
     if (!top) {
       missesRef.current = 0;
-      setStreak(() => 0);
+      resetHold();
       return;
     }
     const rightLetter = top.label === lesson.letter;
+    const stats = statsRef.current;
+    if (rightLetter) {
+      stats.confSum += top.confidence;
+      stats.confN += 1;
+    } else if (top.confidence >= CONFUSION_MIN_CONFIDENCE) {
+      stats.wrong[top.label] = (stats.wrong[top.label] ?? 0) + 1;
+    }
     // Right letter but not sure enough yet: hold the bar where it is (no progress, no penalty).
     if (rightLetter && top.confidence < MIN_CONFIDENCE) return;
     if (rightLetter) {
+      if (stats.start === 0) stats.start = performance.now();
       missesRef.current = 0;
       setStreak((s) => s + 1);
     } else {
       missesRef.current += 1;
-      setStreak((s) => (missesRef.current >= MAX_MISSES ? 0 : Math.max(0, s - MISS_PENALTY)));
+      if (missesRef.current >= MAX_MISSES) resetHold();
+      else setStreak((s) => Math.max(0, s - MISS_PENALTY));
     }
-  }, [live.predictions, lesson.letter, isCompleted, setStreak]);
+  }, [live.predictions, lesson.letter, isCompleted, setStreak, resetHold]);
 
   // Flashy "recognized!" burst over the camera. It has its own timer instead of reading isCompleted,
   // because the exam moves to the next letter right away and the celebration should still play out.
@@ -89,7 +151,14 @@ export default function PracticeView({ lesson, onCompleted, target }: Props) {
   // Accept automatically once the sign has been held long enough.
   useEffect(() => {
     if (streak >= REQUIRED_STREAK && !isCompleted) {
-      onCompleted(lesson.letter);
+      const { start, resets, confSum, confN, wrong, hint } = statsRef.current;
+      onCompleted(lesson.letter, {
+        timeMs: start ? Math.round(performance.now() - start) : 0,
+        resets,
+        avgConfidence: confN ? confSum / confN : null,
+        confusedWith: topConfusion(wrong),
+        hintUsed: hint,
+      });
       setCompletedId(lesson.id);
       setCelebration({ key: Date.now() });
     }
@@ -243,7 +312,9 @@ export default function PracticeView({ lesson, onCompleted, target }: Props) {
             <p className="text-[11px] font-bold uppercase tracking-widest text-muted">Your target</p>
             <div className="mt-3 flex items-center gap-4">
               <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-surface sm:h-20 sm:w-20">
-                {imgOk ? (
+                {hideReference && !hintShown ? (
+                  <span className="text-3xl font-extrabold text-muted" aria-hidden="true">?</span>
+                ) : imgOk ? (
                   <img
                     key={lesson.letter}
                     src={lesson.image}
@@ -257,7 +328,22 @@ export default function PracticeView({ lesson, onCompleted, target }: Props) {
               </div>
               <div>
                 <p className="text-3xl font-extrabold">{lesson.letter}</p>
-                <p className="text-sm text-muted">Match the reference handshape.</p>
+                {hideReference && !hintShown ? (
+                  <>
+                    <p className="text-sm text-muted">Sign it from memory.</p>
+                    <button
+                      type="button"
+                      onClick={showHint}
+                      className="mt-1 text-sm font-bold text-teal-brand underline hover:brightness-90"
+                    >
+                      Show hint
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted">
+                    {hideReference ? 'Hint shown: this try counts as Struggled at best.' : 'Match the reference handshape.'}
+                  </p>
+                )}
               </div>
             </div>
           </section>
@@ -274,9 +360,11 @@ export default function PracticeView({ lesson, onCompleted, target }: Props) {
           />
           {isCompleted ? (
             <div className="mt-4 rounded-lg bg-teal-soft px-4 py-3">
-              <p className="text-sm font-extrabold text-teal-brand">
-                ✓ Correct! “{lesson.letter}” is complete. The next letter is unlocked.
-              </p>
+              {result ?? (
+                <p className="text-sm font-extrabold text-teal-brand">
+                  ✓ Correct! “{lesson.letter}” is complete. The next letter is unlocked.
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -307,11 +395,6 @@ export default function PracticeView({ lesson, onCompleted, target }: Props) {
                 />
               </div>
             </div>
-          )}
-          {!target && (
-            <p className="mt-2 text-xs text-muted">
-              Completion is saved in this browser until backend progress is available.
-            </p>
           )}
         </section>
       </div>

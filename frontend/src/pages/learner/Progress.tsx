@@ -1,19 +1,18 @@
-// My Progress: progress in each class the signer joined (each lesson with its practical exam), then recent attempts.
+// My Progress: progress in each class the signer joined (each lesson with its practical exam), then the letters not mastered yet.
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { listJoinedClasses, type JoinedClass } from '../../api/classes';
 import { ALPHABET_LESSON_ID } from '../../api/lessons';
 import ExamProgressBar from '../../components/ExamProgressBar';
 import { useCourse } from '../../lib/useCourse';
+import { STRENGTH_LABEL, type Strength } from '../../api/adaptive';
 
-type Result = { label: string; className: string };
-
-const COMPLETED: Result = { label: 'Completed', className: 'bg-[#dcf5e6] text-[#1d7a4a]' };
-const NO_DATA: Result = { label: 'No data', className: 'bg-[#d92d20] text-white' };
-
-function percent(done: number, total: number) {
-  return total ? Math.round((done / total) * 100) : 0;
-}
+// Tile colors by strength (same as the Learn sidebar).
+const STRENGTH_TILE: Record<Strength, string> = {
+  weak: 'border-red-200 bg-red-50',
+  learning: 'border-amber-200 bg-amber-50',
+  mastered: 'border-navy-900/30 bg-navy-900/10',
+};
 
 function ProgressBar({ pct, label, className }: { pct: number; label: string; className: string }) {
   return (
@@ -31,7 +30,7 @@ function ProgressBar({ pct, label, className }: { pct: number; label: string; cl
 }
 
 export default function Progress() {
-  const { lessons: LESSONS, completed, exam, loading, error } = useCourse();
+  const { lessons: LESSONS, exam, adaptive, loading, error } = useCourse();
   const [classes, setClasses] = useState<JoinedClass[] | null>(null);
   const [classesError, setClassesError] = useState('');
 
@@ -56,12 +55,10 @@ export default function Progress() {
 
   if (LESSONS.length === 0) return <Navigate to="/home" replace />; // no class joined yet
 
-  // Scores are not stored yet, so recent attempts are the latest completed letters.
-  // With nothing completed, show the first four letters as "No data".
-  const rows =
-    completed.length > 0
-      ? [...completed].reverse().slice(0, 4).map((sign) => ({ sign, result: COMPLETED }))
-      : LESSONS.slice(0, 4).map((l) => ({ sign: l.letter, result: NO_DATA }));
+  // Each learned sign's strength from the adaptive system (signs not learned yet aren't in the list).
+  const signs = new Map((adaptive?.letters ?? []).map((c) => [c.gloss, c]));
+  const unfinished = LESSONS.filter((l) => signs.get(l.letter)?.strength !== 'mastered');
+
 
   return (
     <div className="flex flex-col">
@@ -77,8 +74,10 @@ export default function Progress() {
           ) : (
             classes.map((c) => {
               const done = c.lessons.reduce((n, l) => n + l.signs_completed, 0);
+              const mastered = c.lessons.reduce((n, l) => n + l.signs_mastered, 0);
               const signs = c.lessons.reduce((n, l) => n + l.signs_total, 0);
-              const pct = percent(done, signs);
+              // Progress by strength: 100% only when every sign is mastered.
+              const pct = c.mastery;
               return (
                 <article key={c.id} className="rounded-xl border border-line bg-white p-4 shadow-sm">
                   <div className="flex items-baseline justify-between gap-3">
@@ -87,20 +86,20 @@ export default function Progress() {
                   </div>
                   <ProgressBar pct={pct} label={`${c.name} progress`} className="bg-navy-900" />
                   <p className="mt-1.5 text-[11px] text-muted">
-                    {done} of {signs} signs complete
+                    {done} of {signs} signs learned · {mastered} mastered
                   </p>
                   {c.lessons.length === 0 ? (
                     <p className="mt-3 text-xs text-muted">Your teacher hasn't added lessons to this class yet.</p>
                   ) : (
                     <ul className="mt-3 grid gap-2 border-t border-line pt-3">
                       {c.lessons.map((l) => {
-                        const lessonPct = percent(l.signs_completed, l.signs_total);
+                        const lessonPct = l.mastery;
                         return (
                           <li key={l.id}>
                             <div className="flex justify-between text-xs font-bold">
                               <span>{l.title}</span>
                               <span className="text-muted">
-                                {l.signs_completed}/{l.signs_total}
+                                {lessonPct}% · {l.signs_mastered}/{l.signs_total} mastered
                               </span>
                             </div>
                             <ProgressBar pct={lessonPct} label={`${l.title} progress in ${c.name}`} className="bg-teal-brand" />
@@ -118,30 +117,35 @@ export default function Progress() {
           )}
         </section>
 
-        <section aria-labelledby="attempts-title" className="mt-5 rounded-xl border border-line bg-white px-4 pb-2 pt-4 shadow-sm sm:px-5">
-          <h2 id="attempts-title" className="mb-3 text-lg font-extrabold">Recent attempts</h2>
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="text-left text-xs font-medium text-muted">
-                <th scope="col" className="w-2/5 border-b border-line pb-2 font-medium">Sign</th>
-                <th scope="col" className="w-[30%] border-b border-line pb-2 font-medium">Score</th>
-                <th scope="col" className="border-b border-line pb-2 font-medium">Result</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, i) => (
-                <tr key={row.sign} className={i < rows.length - 1 ? 'border-b border-line' : ''}>
-                  <th scope="row" className="py-3 text-left font-extrabold">{row.sign}</th>
-                  <td className="py-3">—</td>
-                  <td className="py-3">
-                    <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${row.result.className}`}>
-                      {row.result.label}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <section aria-labelledby="signs-title" className="mt-5 rounded-xl border border-line bg-white p-4 shadow-sm sm:p-5">
+          <h2 id="signs-title" className="text-lg font-extrabold">Letters to finish</h2>
+          {unfinished.length === 0 ? (
+            <p className="mt-2 text-sm font-bold text-teal-brand">✓ Every letter is mastered.</p>
+          ) : (
+            <>
+              <p className="mb-3 text-xs text-muted">
+                {unfinished.length} of {LESSONS.length} letters are not mastered yet.
+              </p>
+              <ul className="flex flex-wrap gap-2">
+                {unfinished.map((l) => {
+                  const card = signs.get(l.letter);
+                  const label = card ? STRENGTH_LABEL[card.strength] : 'Not started';
+                  return (
+                    <li
+                      key={l.id}
+                      title={label}
+                      aria-label={`${l.letter}: ${label}`}
+                      className={`grid h-11 w-11 place-items-center rounded-lg border text-lg font-extrabold ${
+                        card ? STRENGTH_TILE[card.strength] : 'border-line bg-surface text-muted'
+                      }`}
+                    >
+                      {l.letter}
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
         </section>
       </main>
     </div>

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from src.core.database import get_db
 from src.core.errors import AppError
 from src.core.security import get_current_user
-from src.modules.classes.classes_access import visible_lessons
+from src.modules.classes.classes_access import require_visible_sign, visible_lessons
 from src.modules.lessons.lessons_model import Lesson, Sign
 from src.modules.users.users_model import User
 
@@ -41,9 +41,7 @@ def my_progress(db: Session = Depends(get_db), user: User = Depends(get_current_
 @router.post("/progress/me/signs/{sign_id}/complete")
 def complete_sign(sign_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     # Only signs in lessons this user can open (for signers: lessons deployed to a class they joined).
-    visible = visible_lessons(user).with_only_columns(Lesson.id)
-    if db.scalar(select(Sign.id).where(Sign.id == sign_id, Sign.lesson_id.in_(visible))) is None:
-        raise AppError(404, "NOT_FOUND", "Sign not found.")
+    require_visible_sign(db, user, sign_id)
     p = db.scalar(select(LearnerSignProgress).where(
         LearnerSignProgress.learner_id == user.id, LearnerSignProgress.sign_id == sign_id))
     if p is None:

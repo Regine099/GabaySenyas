@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, inspect, text
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.core.database import Base
@@ -29,7 +30,18 @@ class LearnerSignProgress(Base):
     recent_avg: Mapped[float | None] = mapped_column(Float)
     last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Leitner review box, 1 (weakest) to 5 (mastered). Set by the first Learn attempt; see adaptive_service.
+    box: Mapped[int | None] = mapped_column(Integer)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+def upgrade_schema(engine: Engine) -> None:
+    """Add `learner_sign_progress.box` to databases created before it existed (nullable, so old rows stay valid)."""
+    if "box" in {c["name"] for c in inspect(engine).get_columns("learner_sign_progress")}:
+        return
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE learner_sign_progress ADD COLUMN box INTEGER"))
+
 
 class LearnerExamProgress(Base):
     """A signer's practical exam for one lesson: the attempt in progress (one result per word, so it can

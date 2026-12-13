@@ -64,7 +64,7 @@ export default function LessonView({ lesson, onContinue }: Props) {
         </section>
 
         <section className="rounded-2xl bg-navy-900 p-5 text-white">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-teal-300">Review checkpoint</p>
+          <p className="text-[11px] font-bold uppercase tracking-widest text-teal-300">Before you practice</p>
           <h3 className="mt-1 text-lg font-extrabold">Study the sign at your pace</h3>
           <p className="mt-2 text-sm leading-snug text-slate-300">
             Review the reference and instructions as often as you need. Continue only when you feel ready.

@@ -9,8 +9,13 @@ export type JoinedClass = {
   id: number;
   name: string;
   description: string;
-  lessons: (DeployedLesson & { signs_completed: number })[];
+  lessons: (DeployedLesson & LessonProgress)[];
+  /** Progress by strength over the whole class, 0-100 (100 only when every sign is mastered). */
+  mastery: number;
 };
+
+/** signs_completed: learned (unlocks the exam). mastery: progress by strength, 0-100. */
+export type LessonProgress = { signs_completed: number; signs_mastered: number; mastery: number };
 
 /** A class as its teacher sees it. */
 export type ClassRoom = Omit<JoinedClass, 'lessons'> & {
@@ -53,7 +58,9 @@ export type StudentProgress = {
   name: string;
   joined_at: string;
   signs_completed: number;
-  lessons: { id: number; signs_completed: number; exam: ExamProgress }[];
+  signs_mastered: number;
+  mastery: number;
+  lessons: ({ id: number; exam: ExamProgress } & LessonProgress)[];
 };
 
 export type ClassProgress = {

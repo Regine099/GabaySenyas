@@ -91,6 +91,33 @@ def test_largest_hand_is_used():
         pp.preprocess_for_model(seq), pp.preprocess_for_model(to_seq([big])), atol=1e-6)
 
 
+def _index_middle_spread(pts):
+    out = pp.preprocess_for_model(to_seq([pts]))
+    return out[0, pp.N_SHAPE + pp.N_ANGLES + 1]  # spread pairs: thumb-index, index-middle, ...
+
+
+def _uv_hand(spread_deg):
+    """Index and middle straight up from their knuckles, opened by spread_deg (U ~0, V ~35)."""
+    pts = make_hand()
+    for (base, tip), side in ((pp.FINGER_DIRECTIONS[1], -1), (pp.FINGER_DIRECTIONS[2], 1)):
+        a = np.radians(side * spread_deg / 2)
+        direction = np.array([np.sin(a), -np.cos(a), 0.0]) * 0.1
+        for k, idx in enumerate(range(base + 1, tip + 1), start=1):
+            pts[idx] = pts[base] + direction * k
+    return pts
+
+
+def test_spread_separates_u_and_v_regardless_of_tilt():
+    u, v = _uv_hand(0), _uv_hand(35)
+    assert _index_middle_spread(v) - _index_middle_spread(u) > 0.15  # 35 deg / 180
+
+    c, s = np.cos(np.radians(20)), np.sin(np.radians(20))
+    tilt = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    for hand in (u, v):
+        tilted = (hand - hand[0]) @ tilt.T + hand[0]
+        assert _index_middle_spread(tilted) == pytest.approx(_index_middle_spread(hand), abs=1e-4)
+
+
 def test_frame_size_corrects_aspect():
     track = moving_track()
     squeezed = [p * np.array([0.5, 1.0, 0.5]) for p in track]  # as seen in a 2:1 frame

@@ -5,10 +5,6 @@ import { getClassProgress, type ClassProgress, type ClassRoom } from '../../api/
 import { ALPHABET_LESSON_ID } from '../../api/lessons';
 import ExamProgressBar from '../../components/ExamProgressBar';
 
-function percent(done: number, total: number) {
-  return total ? Math.round((done / total) * 100) : 0;
-}
-
 function Bar({ pct, label }: { pct: number; label: string }) {
   return (
     <div
@@ -75,7 +71,8 @@ export default function ClassStudents({ classRoom }: { classRoom: ClassRoom }) {
           ) : (
             <ul className="grid gap-2">
               {data.students.map((s) => {
-                const pct = percent(s.signs_completed, data.signs_total);
+                // Progress by strength: 100% only when every sign is mastered.
+                const pct = s.mastery;
                 return (
                   <li key={s.id} className="rounded-lg border border-line p-3">
                     <div className="flex items-baseline justify-between gap-3">
@@ -83,17 +80,17 @@ export default function ClassStudents({ classRoom }: { classRoom: ClassRoom }) {
                       <p className="shrink-0 text-sm font-extrabold text-teal-brand">{pct}%</p>
                     </div>
                     <div className="mt-1.5">
-                      <Bar pct={pct} label={`${s.name}: ${pct}% of the class's signs complete`} />
+                      <Bar pct={pct} label={`${s.name}: ${pct}% mastery`} />
                     </div>
                     {data.lessons.length > 1 && (
                       <ul className="mt-2 grid gap-1 text-xs text-muted sm:grid-cols-2">
                         {data.lessons.map((lesson) => {
-                          const done = s.lessons.find((l) => l.id === lesson.id)?.signs_completed ?? 0;
+                          const done = s.lessons.find((l) => l.id === lesson.id)?.signs_mastered ?? 0;
                           return (
                             <li key={lesson.id} className="flex justify-between gap-2">
                               <span className="truncate">{lesson.title}</span>
                               <span className="font-bold">
-                                {done}/{lesson.signs_total}
+                                {done}/{lesson.signs_total} mastered
                               </span>
                             </li>
                           );
@@ -101,7 +98,7 @@ export default function ClassStudents({ classRoom }: { classRoom: ClassRoom }) {
                       </ul>
                     )}
                     <p className="mt-1.5 text-xs text-muted">
-                      {s.signs_completed} of {data.signs_total} signs complete
+                      {s.signs_completed} of {data.signs_total} signs learned · {s.signs_mastered} mastered
                     </p>
                     {data.lessons
                       .filter((lesson) => lesson.id === ALPHABET_LESSON_ID)

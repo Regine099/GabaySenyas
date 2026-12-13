@@ -30,6 +30,9 @@ def init_db() -> None:
     import src.modules.lessons.lessons_model  # noqa: F401  (registers the model on Base)
     import src.modules.progress.progress_model  # noqa: F401  (registers the model on Base)
     import src.modules.classes.classes_model  # noqa: F401  (registers the model on Base)
+    import src.modules.adaptive.adaptive_model  # noqa: F401  (registers the model on Base)
 
     Base.metadata.create_all(bind=engine)
     src.modules.classes.classes_model.upgrade_schema(engine)
+    src.modules.progress.progress_model.upgrade_schema(engine)
+    src.modules.adaptive.adaptive_model.upgrade_schema(engine)

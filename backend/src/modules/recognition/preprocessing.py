@@ -17,12 +17,19 @@ MediaPipe normalizes x by the image width and y by the image height. When
 "frame_size" is given, x and z are rescaled so all axes share one unit;
 without it the frame is assumed square.
 
-Version 1 features (alphabet / fingerspelling, one dominant hand), per frame:
+Version 2 features (alphabet / fingerspelling, one dominant hand), per frame:
     63  hand shape: 21 landmarks relative to the wrist, divided by palm size
     15  finger joint angles (3 per finger), divided by pi
+     4  spread between neighbouring fingers (angle between their base-to-tip
+        directions), divided by pi
      9  velocity of wrist, index tip, pinky tip (palm units per sequence)
     --
-    87  = FEAT
+    91  = FEAT
+
+The spread angles were added in v2 because joint angles only measure how much
+each finger bends, not how far apart the fingers are. Without them, letters that
+differ only in spread (U vs V) had to be told apart from raw coordinates, where
+the gap is mixed up with how the hand is tilted.
 
 Only hand landmarks are used, so cropped hand images and webcam recordings
 produce the same features. Pose (shoulders/elbows) is for scoring/feedback,
@@ -32,7 +39,7 @@ from __future__ import annotations
 
 import numpy as np
 
-PREPROCESSING_VERSION = "1"
+PREPROCESSING_VERSION = "2"
 
 T = 32  # fixed sequence length fed to the classifier
 N_LANDMARKS = 21
@@ -49,11 +56,14 @@ FINGER_CHAINS = (
     (0, 17, 18, 19, 20),  # pinky
 )
 VELOCITY_POINTS = (WRIST, INDEX_TIP, PINKY_TIP)  # J traces with the pinky, Z with the index
+# Base -> tip of each finger (thumb from its MCP); spread is measured between neighbours.
+FINGER_DIRECTIONS = ((2, 4), (5, 8), (9, 12), (13, 16), (17, 20))
 
 N_SHAPE = N_LANDMARKS * 3
 N_ANGLES = len(FINGER_CHAINS) * 3
+N_SPREAD = len(FINGER_DIRECTIONS) - 1
 N_VELOCITY = len(VELOCITY_POINTS) * 3
-FEAT = N_SHAPE + N_ANGLES + N_VELOCITY  # 87
+FEAT = N_SHAPE + N_ANGLES + N_SPREAD + N_VELOCITY  # 91
 
 _EPS = 1e-6
 
@@ -148,6 +158,15 @@ def _joint_angles(track: np.ndarray) -> np.ndarray:
     return np.stack(out, axis=1)
 
 
+def _spread_angles(track: np.ndarray) -> np.ndarray:
+    dirs = [track[:, tip] - track[:, base] for base, tip in FINGER_DIRECTIONS]
+    out = []
+    for a, b in zip(dirs, dirs[1:]):
+        cos = (a * b).sum(axis=1) / (np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1) + _EPS)
+        out.append(np.arccos(np.clip(cos, -1.0, 1.0)) / np.pi)
+    return np.stack(out, axis=1)
+
+
 def features(track: np.ndarray) -> np.ndarray:
     """Per-frame feature matrix (frames, FEAT) from a clean, resampled track."""
     n = len(track)
@@ -155,13 +174,14 @@ def features(track: np.ndarray) -> np.ndarray:
     local = (track - track[:, WRIST : WRIST + 1]) / palm[:, None, None]
     shape = local.reshape(n, -1)
     angles = _joint_angles(local)  # on the normalized hand, so exactly scale-invariant
+    spread = _spread_angles(local)  # also rotation-invariant: the gap no longer depends on tilt
     pts = track[:, VELOCITY_POINTS]
     vel = np.zeros_like(pts)
     vel[1:] = np.diff(pts, axis=0)
     # Scale by n so the value means "palm lengths over the whole sign",
     # independent of the resampling length.
     vel = vel.reshape(n, -1) * n / float(palm.mean())
-    return np.concatenate([shape, angles, vel], axis=1).astype(np.float32)
+    return np.concatenate([shape, angles, spread, vel], axis=1).astype(np.float32)
 
 
 def preprocess_for_model(seq: dict, n: int = T) -> np.ndarray:

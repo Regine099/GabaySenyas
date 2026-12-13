@@ -4,11 +4,15 @@ The API contract (docs/API_CONTRACTS.md §8) keeps recognition private; in the
 real flow only the attempt service calls it. Until attempts exist, this route
 lets the frontend try the trained model live. It is mounted only when
 DEV_RECOGNITION=true and must stay off in any deployed environment.
-Nothing is stored: the sequence is predicted on and discarded.
+Nothing is stored, unless DEV_CAPTURE_DIR is set: then each sequence (landmarks only) and its
+predictions are saved there for debugging.
 """
 from __future__ import annotations
 
+import json
+import time
 from functools import lru_cache
+from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
@@ -48,6 +52,18 @@ class Sequence(BaseModel):
     frames: list[Frame] = Field(min_length=1, max_length=settings.max_sequence_frames)
 
 
+def _capture(seq: Sequence, version: str, preds) -> None:
+    out = Path(settings.dev_capture_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    record = {
+        **seq.model_dump(),
+        "model_version": version,
+        "predictions": [{"label": p.label, "confidence": p.confidence} for p in preds],
+    }
+    (out / f"{time.strftime('%Y%m%d-%H%M%S')}-{time.perf_counter_ns() % 10**6:06d}.json").write_text(
+        json.dumps(record), encoding="utf-8")
+
+
 def _error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"error": {"code": code, "message": message}})
 
@@ -68,6 +84,8 @@ def recognize(seq: Sequence):
         preds = model.predict(seq.model_dump(), top_k=3)
     except pp.NoHandsDetected:
         return _error(422, "NO_HANDS_DETECTED", "Keep your hand inside the camera frame.")
+    if settings.dev_capture_dir:
+        _capture(seq, model.version, preds)
     return {
         "data": {
             "model_version": model.version,

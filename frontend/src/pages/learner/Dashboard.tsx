@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useCourse } from '../../lib/useCourse';
 import JoinClassCard from '../../components/JoinClassCard';
 import ExamProgressBar from '../../components/ExamProgressBar';
+import ReviewCard from '../../components/ReviewCard';
 import { getUser } from '../../lib/session';
 
 type Course = {
@@ -16,7 +17,7 @@ type Course = {
 };
 
 export default function Dashboard() {
-  const { lessons: LESSONS, completed, exam, loading, error, reload } = useCourse();
+  const { lessons: LESSONS, completed, exam, adaptive, loading, error, reload } = useCourse();
   const user = getUser();
   const firstName = user?.name.trim().split(/\s+/)[0] || 'there';
 
@@ -49,7 +50,9 @@ export default function Dashboard() {
 
   const total = LESSONS.length;
   const doneCount = LESSONS.filter((l) => completed.includes(l.letter)).length;
-  const pct = total ? Math.round((doneCount / total) * 100) : 0;
+  // Progress counts strength, not just completion: 100% only when every letter is mastered.
+  const pct = adaptive?.progress ?? 0;
+  const mastered = adaptive?.mastered ?? 0;
   // Next letter = first one not yet completed (lessons unlock in order).
   const next = LESSONS.find((l) => !completed.includes(l.letter));
   const started = doneCount > 0;
@@ -106,12 +109,12 @@ export default function Dashboard() {
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={pct}
-                    aria-label="Beginner course progress"
+                    aria-label="Beginner course mastery"
                   >
                     <div className="h-full rounded-full bg-[#f8b934]" style={{ width: `${pct}%` }} />
                   </div>
                   <span className="text-sm font-bold text-white/80">
-                    {doneCount}/{total} letters
+                    {pct}% · {doneCount}/{total} learned · {mastered} mastered
                   </span>
                 </div>
               </div>
@@ -124,6 +127,9 @@ export default function Dashboard() {
             </Link>
           </div>
         </section>
+
+        {/* review mode opens once the whole alphabet has been learned (the Learn pass places each letter in a box) */}
+        {!next && <ReviewCard />}
 
         {/* course list */}
         <section aria-labelledby="courses-title" className="mt-10">
@@ -138,7 +144,7 @@ export default function Dashboard() {
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {courses.map((c) => {
-              const coursePct = c.lessons ? Math.round((c.done / c.lessons) * 100) : 0;
+              const allLearned = c.lessons > 0 && c.done === c.lessons;
               return (
                 <article
                   key={c.level}
@@ -149,7 +155,7 @@ export default function Dashboard() {
                       {c.badge}
                     </span>
                     <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-700">
-                      {coursePct === 100 ? 'Completed' : started ? 'In progress' : 'Not started'}
+                      {pct === 100 ? 'Mastered' : allLearned ? 'Learned' : started ? 'In progress' : 'Not started'}
                     </span>
                   </div>
 
@@ -160,17 +166,17 @@ export default function Dashboard() {
                   <div className="mt-5 border-t border-line pt-4">
                     <div className="flex items-center justify-between text-xs font-bold text-muted">
                       <span>{c.lessons} lessons</span>
-                      <span>{coursePct}%</span>
+                      <span>{pct}% mastered</span>
                     </div>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line">
-                      <div className="h-full rounded-full bg-teal-brand" style={{ width: `${coursePct}%` }} />
+                      <div className="h-full rounded-full bg-teal-brand" style={{ width: `${pct}%` }} />
                     </div>
-                    <ExamProgressBar exam={exam} unlocked={coursePct === 100} className="mt-3" />
+                    <ExamProgressBar exam={exam} unlocked={allLearned} className="mt-3" />
                     <Link
                       to={next ? `/learn?letter=${next.letter}` : '/learn'}
                       className="mt-4 inline-flex w-full items-center justify-center rounded-lg bg-navy-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-navy-800"
                     >
-                      {coursePct === 100 ? 'Review' : started ? 'Continue' : 'Start course'}
+                      {allLearned ? 'Review' : started ? 'Continue' : 'Start course'}
                     </Link>
                   </div>
                 </article>

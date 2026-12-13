@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from src.core.database import get_db
 from src.core.errors import AppError
 from src.core.security import require_role
+from src.modules.adaptive.adaptive_service import MASTERED_BOX, mastery_percent
 from src.modules.lessons.lessons_model import Lesson
 from src.modules.progress.progress_model import STATUS_MASTERED, LearnerExamProgress, LearnerSignProgress, exam_out
 from src.modules.users.users_model import ROLE_ADMIN, ROLE_LEARNER, ROLE_TEACHER, User
@@ -45,17 +46,34 @@ def _class_out(c: Class) -> dict:
     }
 
 
-def _joined_class_out(c: Class, completed_sign_ids: set[int]) -> dict:
-    """Signer view: no join code or member count, plus how many signs of each lesson they completed."""
+def _progress_out(sign_ids: set[int], boxes: dict[int, int | None]) -> dict:
+    """Progress over a set of signs: how many are learned and mastered, and mastery_percent (by strength)."""
+    learned = [boxes[i] for i in sign_ids if i in boxes]
+    return {
+        "signs_completed": len(learned),
+        "signs_mastered": sum((b or 0) >= MASTERED_BOX for b in learned),
+        "mastery": mastery_percent(learned, len(sign_ids)),
+    }
+
+
+def _joined_class_out(c: Class, boxes: dict[int, int | None]) -> dict:
+    """Signer view: no join code or member count, plus their progress in each lesson and the whole class."""
     lessons = _lessons_out(c)
     for lesson_out, d in zip(lessons, c.deployments):
-        lesson_out["signs_completed"] = sum(s.id in completed_sign_ids for s in d.lesson.signs)
-    return {"id": c.id, "name": c.name, "description": c.description, "lessons": lessons}
+        lesson_out.update(_progress_out({s.id for s in d.lesson.signs}, boxes))
+    all_ids = {s.id for d in c.deployments for s in d.lesson.signs}
+    return {"id": c.id, "name": c.name, "description": c.description, "lessons": lessons,
+            "mastery": _progress_out(all_ids, boxes)["mastery"]}
 
 
-def _completed_sign_ids(db: Session, user: User) -> set[int]:
-    return set(db.scalars(select(LearnerSignProgress.sign_id).where(
-        LearnerSignProgress.learner_id == user.id, LearnerSignProgress.status == STATUS_MASTERED)))
+def _completed_boxes(db: Session, learner_ids: list[int]) -> dict[int, dict[int, int | None]]:
+    """learner id -> {completed sign id: Leitner box (None if not placed yet)}."""
+    out: dict[int, dict[int, int | None]] = {i: {} for i in learner_ids}
+    for learner_id, sign_id, box in db.execute(
+            select(LearnerSignProgress.learner_id, LearnerSignProgress.sign_id, LearnerSignProgress.box).where(
+                LearnerSignProgress.learner_id.in_(learner_ids), LearnerSignProgress.status == STATUS_MASTERED)):
+        out[learner_id][sign_id] = box
+    return out
 
 
 def _get_class(db: Session, class_id: int, user: User) -> Class:
@@ -107,24 +125,23 @@ def class_progress(class_id: int, db: Session = Depends(get_db), user: User = De
     lessons = [(d.lesson, {s.id for s in d.lesson.signs}) for d in c.deployments]
     learner_ids = [m.learner_id for m in c.members]
     names = dict(db.execute(select(User.id, User.name).where(User.id.in_(learner_ids))).all())
-    done: dict[int, set[int]] = {i: set() for i in learner_ids}
-    for learner_id, sign_id in db.execute(select(LearnerSignProgress.learner_id, LearnerSignProgress.sign_id).where(
-            LearnerSignProgress.learner_id.in_(learner_ids), LearnerSignProgress.status == STATUS_MASTERED)):
-        done[learner_id].add(sign_id)
+    boxes = _completed_boxes(db, learner_ids)
+    all_ids = set().union(*(ids for _, ids in lessons))
     exams = {(e.learner_id, e.lesson_id): e for e in db.scalars(select(LearnerExamProgress).where(
         LearnerExamProgress.learner_id.in_(learner_ids),
         LearnerExamProgress.lesson_id.in_([lesson.id for lesson, _ in lessons])))}
 
     students = []
     for m in sorted(c.members, key=lambda m: names.get(m.learner_id, "").lower()):
-        per_lesson = [{"id": lesson.id, "signs_completed": len(sign_ids & done[m.learner_id]),
+        mine = boxes[m.learner_id]
+        per_lesson = [{"id": lesson.id, **_progress_out(sign_ids, mine),
                        "exam": exam_out(lesson.id, exams.get((m.learner_id, lesson.id)))}
                       for lesson, sign_ids in lessons]
         students.append({
             "id": m.learner_id,
             "name": names.get(m.learner_id, ""),
             "joined_at": m.joined_at.isoformat(),
-            "signs_completed": sum(l["signs_completed"] for l in per_lesson),
+            **_progress_out(all_ids, mine),
             "lessons": per_lesson,
         })
     return {"data": {
@@ -174,8 +191,8 @@ def joined_classes(db: Session = Depends(get_db), user: User = Depends(_signer))
         .where(ClassMember.learner_id == user.id)
         .order_by(ClassMember.joined_at)
     )
-    done = _completed_sign_ids(db, user)
-    return {"data": [_joined_class_out(c, done) for c in db.scalars(query).all()]}
+    boxes = _completed_boxes(db, [user.id])[user.id]
+    return {"data": [_joined_class_out(c, boxes) for c in db.scalars(query).all()]}
 
 
 @router.post("/join")
@@ -191,4 +208,4 @@ def join_class(body: JoinIn, db: Session = Depends(get_db), user: User = Depends
         except IntegrityError:  # joined by another request at the same moment
             db.rollback()
         db.refresh(c)
-    return {"data": _joined_class_out(c, _completed_sign_ids(db, user))}
+    return {"data": _joined_class_out(c, _completed_boxes(db, [user.id])[user.id])}

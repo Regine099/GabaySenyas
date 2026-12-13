@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Lesson } from '../data/lessons';
 import { ALPHABET_LESSON_ID, getLessonSigns, listLessons } from '../api/lessons';
 import { completeSign, getExamProgress, getMyProgress, type ExamProgress } from '../api/progress';
+import { getAdaptiveState, recordAttempt, type AdaptiveState, type AttemptDecision } from '../api/adaptive';
+import type { AttemptStats } from '../components/PracticeView';
 
 // Progress was saved in the browser before it moved to the database.
 const OLD_KEY = 'gabaysenyas.completed';
@@ -29,6 +31,8 @@ export function useCourse() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [completed, setCompleted] = useState<string[]>([]);
   const [exam, setExam] = useState<ExamProgress | null>(null);
+  // Letter strengths, sections, the quiz due and the review set. null if it couldn't load (Learn still works without it).
+  const [adaptive, setAdaptive] = useState<AdaptiveState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [version, setVersion] = useState(0);
@@ -61,6 +65,7 @@ export function useCourse() {
 
         setLessons(signs);
         setExam(examProgress);
+        setAdaptive(signs.length ? await getAdaptiveState(controller.signal).catch(() => null) : null);
         setCompleted(
           progress
             .filter((p) => p.status === 'mastered')
@@ -77,16 +82,30 @@ export function useCourse() {
     return () => controller.abort();
   }, [version]);
 
+  const reloadAdaptive = useCallback(() => {
+    getAdaptiveState().then(setAdaptive).catch(() => {});
+  }, []);
+
   // Show the letter as done right away, then save it. If saving fails, undo it.
+  // The attempt is recorded too and the system's decision is returned (the first Learn attempt places the letter,
+  // later ones move it up or down). Rejects if the attempt couldn't be saved.
   const markCompleted = useCallback(
-    (letter: string) => {
+    async (letter: string, stats: AttemptStats): Promise<AttemptDecision> => {
       setCompleted((prev) => (prev.includes(letter) ? prev : [...prev, letter]));
       const sign = lessons.find((l) => l.letter === letter);
-      if (!sign) return;
-      completeSign(sign.id).catch(() => setCompleted((prev) => prev.filter((l) => l !== letter)));
+      if (!sign) throw new Error('Unknown letter.');
+      try {
+        await completeSign(sign.id);
+      } catch (e) {
+        setCompleted((prev) => prev.filter((l) => l !== letter));
+        throw e;
+      }
+      const decision = await recordAttempt(sign.id, 'learn', true, stats);
+      reloadAdaptive();
+      return decision;
     },
-    [lessons],
+    [lessons, reloadAdaptive],
   );
 
-  return { lessons, completed, markCompleted, exam, setExam, loading, error, reload };
+  return { lessons, completed, markCompleted, exam, setExam, adaptive, reloadAdaptive, loading, error, reload };
 }
