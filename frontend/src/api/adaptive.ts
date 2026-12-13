@@ -2,19 +2,24 @@
 import { apiGet, apiPost } from './client';
 import type { AttemptStats } from '../components/PracticeView';
 
-export type AttemptMode = 'learn' | 'checkpoint' | 'review';
+export type AttemptMode = 'learn' | 'quiz' | 'review';
 export type AttemptOutcome = 'easy' | 'struggled' | 'failed';
 export type Strength = 'weak' | 'learning' | 'mastered';
 
 export type AdaptiveCard = { sign_id: number; gloss: string; box: number; strength: Strength };
 
+/** Sections of about five letters, in course order. A section's quiz must be passed to unlock the next one. */
+export type Section = { glosses: string[]; passed: boolean };
+/** The section quiz that is due: each letter must be signed right `needed` more times (extras from earlier
+ * sections need 1). */
+export type Quiz = { section: number; signs: (AdaptiveCard & { needed: number })[] };
+
 export type AdaptiveState = {
   /** Every completed letter with its box and strength. */
   letters: (AdaptiveCard & { confused_with: string | null })[];
-  /** Letters learned since the last checkpoint. */
-  new_since_checkpoint: number;
-  /** A required checkpoint (letters not mastered yet), or null when none is due. */
-  checkpoint: { signs: AdaptiveCard[] } | null;
+  sections: Section[];
+  /** The first section whose letters are all learned but whose quiz isn't passed yet, or null. */
+  quiz: Quiz | null;
   /** The next spaced-review session; session is null when nothing is completed or all are mastered. */
   review: { session: number | null; signs: AdaptiveCard[] };
   /** Signs in the learner's visible lessons. */
@@ -38,9 +43,8 @@ export type AttemptDecision = {
   strength_before: Strength | null;
   strength: Strength;
   confused_with: string | null;
-  new_since_checkpoint: number;
-  checkpoint_every: number;
-  checkpoint: { signs: AdaptiveCard[] } | null;
+  sections: Section[];
+  quiz: Quiz | null;
 };
 
 export function getAdaptiveState(signal?: AbortSignal) {

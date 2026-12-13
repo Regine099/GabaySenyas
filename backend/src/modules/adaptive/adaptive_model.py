@@ -8,7 +8,7 @@ from src.core.database import Base
 
 MODE_LEARN = "learn"
 MODE_REVIEW = "review"
-MODE_CHECKPOINT = "checkpoint"
+MODE_QUIZ = "quiz"  # rows from before section quizzes may still say "checkpoint"
 
 
 def _now() -> datetime:
@@ -16,7 +16,7 @@ def _now() -> datetime:
 
 
 class SignAttempt(Base):
-    """One try at a sign: in Learn (the first one places the letter), a checkpoint, or review."""
+    """One try at a sign: in Learn (the first one places the letter), a section quiz, or review."""
 
     __tablename__ = "sign_attempts"
     __table_args__ = (Index("ix_sign_attempts_learner_sign", "learner_id", "sign_id"),)

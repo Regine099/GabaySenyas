@@ -1,5 +1,5 @@
 """Adaptive learning endpoints: record an attempt (and get the system's decision back), and read the
-learner's adaptive state (letter strengths, a pending checkpoint, the next review session)."""
+learner's adaptive state (letter strengths, sections and the quiz that is due, the next review session)."""
 from collections import defaultdict
 from datetime import datetime, timezone
 from typing import Literal
@@ -17,14 +17,14 @@ from src.modules.progress.progress_model import STATUS_MASTERED, LearnerSignProg
 from src.modules.users.users_model import User
 
 from . import adaptive_service as leitner
-from .adaptive_model import MODE_CHECKPOINT, MODE_LEARN, MODE_REVIEW, SignAttempt
+from .adaptive_model import MODE_LEARN, MODE_QUIZ, MODE_REVIEW, SignAttempt
 
 router = APIRouter(prefix="/api/v1/adaptive", tags=["adaptive"])
 
 
 class AttemptIn(BaseModel):
     sign_id: int
-    mode: Literal["learn", "review", "checkpoint"]
+    mode: Literal["learn", "review", "quiz"]
     review_session: int | None = Field(default=None, ge=1)
     accepted: bool
     time_ms: int = Field(ge=0, le=600_000)
@@ -60,8 +60,9 @@ def record_attempt(body: AttemptIn, db: Session = Depends(get_db), user: User = 
         # The first Learn attempt places the letter.
         p.box = leitner.place(outcome)
     else:
-        # Every later attempt moves it (letters finished before boxes existed count as box 1).
-        p.box = leitner.next_box(box_before or leitner.MIN_BOX, outcome)
+        # Every later attempt moves it (letters finished before boxes existed count as box 1). Only a sign
+        # from memory (quiz or review) can make it Mastered, not practising again with the guide in Learn.
+        p.box = leitner.next_box(box_before or leitner.MIN_BOX, outcome, can_master=body.mode != MODE_LEARN)
 
     now = datetime.now(timezone.utc)
     p.attempts_count = (p.attempts_count or 0) + 1
@@ -85,45 +86,78 @@ def record_attempt(body: AttemptIn, db: Session = Depends(get_db), user: User = 
         "strength_before": leitner.strength(box_before),
         "strength": leitner.strength(p.box),
         "confused_with": body.confused_with,
-        "new_since_checkpoint": state["new_since_checkpoint"],
-        "checkpoint_every": leitner.CHECKPOINT_EVERY,
-        "checkpoint": state["checkpoint"],
+        "sections": state["sections"],
+        "quiz": state["quiz"],
     }}
 
 
 @router.get("/state")
 def adaptive_state(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Read-only: letter strengths, a pending checkpoint, the next review session and trouble letters."""
+    """Read-only: letter strengths, sections and the quiz due, the next review session and trouble letters."""
     return {"data": _state(db, user)}
+
+
+def _card_out(c: leitner.Card) -> dict:
+    return {"sign_id": c.sign_id, "gloss": c.gloss, "box": c.box, "strength": leitner.strength(c.box)}
 
 
 def _state(db: Session, user: User) -> dict:
     cards = _cards(db, user)
     mine = SignAttempt.learner_id == user.id
 
-    visible = visible_lessons(user).with_only_columns(Lesson.id)
-    total = db.scalar(select(func.count(Sign.id)).where(Sign.lesson_id.in_(visible))) or 0
-    new_since = _new_since_checkpoint(db, user)
-    due_checkpoint = leitner.checkpoint(cards, new_since)
+    course = _course(db, user)
+    total = sum(len(s) for s in course)
+    sections, quiz = _sections_and_quiz(db, user, course, cards)
 
     last = db.scalar(select(func.max(SignAttempt.review_session)).where(mine, SignAttempt.mode == MODE_REVIEW))
     session = leitner.first_due_session([c.box for c in cards], (last or 0) + 1) if cards else None
     due_review = leitner.review_set(cards, session) if session else []
 
-    def card_out(c: leitner.Card) -> dict:
-        return {"sign_id": c.sign_id, "gloss": c.gloss, "box": c.box, "strength": leitner.strength(c.box)}
-
     return {
-        "letters": [{**card_out(c), "confused_with": c.confused_with} for c in cards],
-        "new_since_checkpoint": new_since,
-        "checkpoint": {"signs": [card_out(c) for c in due_checkpoint]} if due_checkpoint else None,
-        "review": {"session": session, "signs": [card_out(c) for c in due_review]},
+        "letters": [{**_card_out(c), "confused_with": c.confused_with} for c in cards],
+        "sections": sections,
+        "quiz": quiz,
+        "review": {"session": session, "signs": [_card_out(c) for c in due_review]},
         "trouble": [c.gloss for c in leitner.trouble(cards)],
         "completed": len(cards),
         "mastered": sum(c.box >= leitner.MASTERED_BOX for c in cards),
         "total": total,
         "progress": leitner.mastery_percent([c.box for c in cards], total),
     }
+
+
+def _course(db: Session, user: User) -> list[list[tuple[int, str]]]:
+    """The learner's visible signs as (id, gloss), in course order, split into sections within each lesson."""
+    lesson_ids = db.scalars(visible_lessons(user).with_only_columns(Lesson.id).order_by(Lesson.order_index, Lesson.id)).all()
+    by_lesson: dict[int, list[tuple[int, str]]] = {i: [] for i in lesson_ids}
+    for lesson_id, sign_id, gloss in db.execute(
+        select(Sign.lesson_id, Sign.id, Sign.gloss).where(Sign.lesson_id.in_(lesson_ids)).order_by(Sign.order_index, Sign.id)
+    ):
+        by_lesson[lesson_id].append((sign_id, gloss))
+    return [section for signs in by_lesson.values() for section in leitner.sections(signs)]
+
+
+def _sections_and_quiz(db: Session, user: User, course: list[list[tuple[int, str]]],
+                       cards: list[leitner.Card]) -> tuple[list[dict], dict | None]:
+    """Each section and whether its quiz is passed, plus the quiz that is due: the first section whose
+    letters are all learned but not passed yet."""
+    correct = dict(db.execute(
+        select(SignAttempt.sign_id, func.count()).where(
+            SignAttempt.learner_id == user.id, SignAttempt.mode == MODE_QUIZ, SignAttempt.accepted)
+        .group_by(SignAttempt.sign_id)
+    ).all())
+    by_id = {c.sign_id: c for c in cards}
+    out, quiz, earlier = [], None, []
+    for i, section in enumerate(course):
+        passed = all(correct.get(sid, 0) >= leitner.QUIZ_PASS for sid, _ in section)
+        out.append({"glosses": [g for _, g in section], "passed": passed})
+        if quiz is None and not passed and all(sid in by_id for sid, _ in section):
+            signs = [{**_card_out(by_id[sid]), "needed": leitner.QUIZ_PASS - correct.get(sid, 0)}
+                     for sid, _ in section if correct.get(sid, 0) < leitner.QUIZ_PASS]
+            extras = [{**_card_out(c), "needed": 1} for c in leitner.quiz_extras(earlier)]
+            quiz = {"section": i, "signs": signs + extras}
+        earlier += [by_id[sid] for sid, _ in section if sid in by_id]
+    return out, quiz
 
 
 def _cards(db: Session, user: User) -> list[leitner.Card]:
@@ -161,16 +195,6 @@ def _cards(db: Session, user: User) -> list[leitner.Card]:
     # Letters finished before boxes existed have no box yet: treat them as box 1.
     return [leitner.Card(sid, gloss, min(box or leitner.MIN_BOX, leitner.MASTERED_BOX), _aware(failed), avg, leitner.confused_with(recent[sid]))
             for sid, gloss, box, failed, avg in rows]
-
-
-def _new_since_checkpoint(db: Session, user: User) -> int:
-    """Letters learned (first Learn attempt) after the newest checkpoint attempt."""
-    mine = SignAttempt.learner_id == user.id
-    last_cp = _aware(db.scalar(select(func.max(SignAttempt.created_at)).where(mine, SignAttempt.mode == MODE_CHECKPOINT)))
-    firsts = db.scalars(
-        select(func.min(SignAttempt.created_at)).where(mine, SignAttempt.mode == MODE_LEARN).group_by(SignAttempt.sign_id)
-    ).all()
-    return sum(1 for t in firsts if last_cp is None or _aware(t) > last_cp)
 
 
 def _aware(dt: datetime | str | None) -> datetime | None:

@@ -15,17 +15,19 @@ const STRENGTH_DOT: Record<Strength, string> = {
 
 interface Props {
   letters: string[];
-  // -1 when the extra step (checkpoint or review) is open.
+  // -1 when the extra step (a section quiz or review) is open.
   activeIndex: number;
   completed: string[];
   strengths: Record<string, Strength>;
   isUnlocked: (index: number) => boolean;
+  // Why a locked letter is locked (its tooltip).
+  lockReason: (index: number) => string;
   onSelect: (index: number) => void;
-  // A checkpoint or review step the system added to the path.
+  // A section quiz or review step the system added to the path.
   extraStep?: { label: string; active: boolean; onSelect: () => void } | null;
 }
 
-export default function Sidebar({ letters, activeIndex, completed, strengths, isUnlocked, onSelect, extraStep }: Props) {
+export default function Sidebar({ letters, activeIndex, completed, strengths, isUnlocked, lockReason, onSelect, extraStep }: Props) {
   const stripRef = useRef<HTMLDivElement>(null);
 
   // On phones the letters are a horizontal strip: keep the active letter centered in view.
@@ -65,7 +67,7 @@ export default function Sidebar({ letters, activeIndex, completed, strengths, is
               type="button"
               onClick={() => onSelect(i)}
               disabled={locked}
-              title={locked ? (completed.includes(letters[i - 1]) ? 'Finish the checkpoint first' : `Finish ${letters[i - 1]} first`) : strength ? STRENGTH_LABEL[strength] : undefined}
+              title={locked ? lockReason(i) : strength ? STRENGTH_LABEL[strength] : undefined}
               aria-label={`Letter ${letter}${strength ? `, ${STRENGTH_LABEL[strength]}` : done ? ', completed' : locked ? ', locked' : ''}`}
               aria-current={active ? 'true' : undefined}
               className={[

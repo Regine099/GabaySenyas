@@ -31,7 +31,7 @@ export function useCourse() {
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [completed, setCompleted] = useState<string[]>([]);
   const [exam, setExam] = useState<ExamProgress | null>(null);
-  // Letter strengths, pending checkpoint and review set. null if it couldn't load (Learn still works without it).
+  // Letter strengths, sections, the quiz due and the review set. null if it couldn't load (Learn still works without it).
   const [adaptive, setAdaptive] = useState<AdaptiveState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

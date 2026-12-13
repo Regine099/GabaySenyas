@@ -1,9 +1,13 @@
 """The adaptive learning rules (Leitner spaced repetition). Rule-based: fixed thresholds, no model is trained.
 
 A letter sits in box 1 (Weak), 2 (Learning) or 3 (Mastered). The first Learn attempt places it; every
-later attempt (Learn practice, a checkpoint or review) moves it up (easy), keeps it (struggled) or drops
-it to box 1 (failed). The boxes then drive what the learner sees: strength labels, required checkpoints
-during Learn, and spaced review after the alphabet.
+later attempt moves it up (easy), keeps it (struggled) or drops it to box 1 (failed). Practising again in
+Learn can't make a letter Mastered: only section quizzes and review can (signing from memory).
+
+The course is split into sections of five letters (Quizlet-style rounds). Once a section's letters are
+learned, its quiz is due: every letter must be signed right QUIZ_PASS times, and a missed letter comes
+back until it is. The quiz also brings back weak letters from earlier sections. The next section's
+letters unlock when the quiz is passed. After the course, spaced review shows weak letters most often.
 """
 from collections import Counter
 from dataclasses import dataclass
@@ -22,10 +26,11 @@ TROUBLE_SIZE = 3
 # recorded but not judged separately: a reset already costs time.
 EASY_MS = 5000
 
-# A checkpoint is due once this many new letters were learned since the last one and some letter isn't
-# mastered yet; it brings back up to CHECKPOINT_SIZE of them (weakest first), plus a confused partner.
-CHECKPOINT_EVERY = 5
-CHECKPOINT_SIZE = 3
+SECTION_SIZE = 5
+# Correct signs (accepted quiz attempts) each section letter needs to pass its quiz.
+QUIZ_PASS = 2
+# Weak letters from earlier sections a quiz brings back (weakest first, asked once each).
+QUIZ_EXTRA = 3
 # Confusion: the same wrong letter in this many of the recent attempts.
 CONFUSION_WINDOW = 5
 
@@ -55,13 +60,16 @@ def strength(box: int | None) -> str | None:
 
 def place(outcome: str) -> int:
     """Starting box from the first Learn attempt: Learning if it was easy, else Weak. Never Mastered:
-    mastering takes a second good sign (a checkpoint, review or practising again)."""
+    mastering takes a good sign from memory (a section quiz or review)."""
     return MIN_BOX + 1 if outcome == EASY else MIN_BOX
 
 
-def next_box(box: int, outcome: str) -> int:
+def next_box(box: int, outcome: str, can_master: bool = True) -> int:
+    """can_master=False (practice in Learn): an easy sign moves the letter up to Learning at most, but a
+    letter that is already Mastered stays there."""
     if outcome == EASY:
-        return min(box + 1, MASTERED_BOX)
+        top = MASTERED_BOX if can_master else max(box, MASTERED_BOX - 1)
+        return min(box + 1, top)
     if outcome == FAILED:
         return MIN_BOX
     return box
@@ -111,20 +119,18 @@ def confused_with(recent: list[str | None]) -> str | None:
     return seen.most_common(1)[0][0] if seen else None
 
 
-def checkpoint(cards: list[Card], new_since_last: int) -> list[Card]:
-    """The letters of a required checkpoint, or [] when none is due."""
-    if new_since_last < CHECKPOINT_EVERY:
-        return []
-    picked = sorted((c for c in cards if c.box < MASTERED_BOX), key=_weakness)[:CHECKPOINT_SIZE]
-    if not picked:
-        return []
-    # Add the letter the camera most often confused a picked one with, so the two are practised together.
-    by_gloss = {c.gloss: c for c in cards}
-    for c in picked:
-        partner = by_gloss.get(c.confused_with or "")
-        if partner and partner not in picked:
-            return picked + [partner]
-    return picked
+def sections(items: list) -> list[list]:
+    """Consecutive groups of SECTION_SIZE; a short leftover joins the last group (A-Z ends with U-Z)."""
+    groups = [items[i:i + SECTION_SIZE] for i in range(0, len(items), SECTION_SIZE)]
+    if len(groups) > 1 and len(groups[-1]) <= SECTION_SIZE // 2:
+        leftover = groups.pop()
+        groups[-1] += leftover
+    return groups
+
+
+def quiz_extras(earlier: list[Card]) -> list[Card]:
+    """Weak letters (not Mastered) from earlier sections that a quiz brings back, weakest first."""
+    return sorted((c for c in earlier if c.box < MASTERED_BOX), key=_weakness)[:QUIZ_EXTRA]
 
 
 def mastery_percent(boxes: list[int | None], total: int) -> int:

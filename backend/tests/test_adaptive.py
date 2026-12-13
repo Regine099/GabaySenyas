@@ -44,10 +44,10 @@ def test_hint_caps_a_quick_sign_at_struggled():
 def test_hint_is_saved_and_keeps_the_box(client):
     h = auth(client)
     learn(client, h, "A", time_ms=3000)  # box 2
-    data = attempt(client, h, "A", mode="checkpoint", time_ms=1000, hint_used=True).json()["data"]
+    data = attempt(client, h, "A", mode="quiz", time_ms=1000, hint_used=True).json()["data"]
     assert (data["outcome"], data["box"]) == ("struggled", 2)
     with client.session_factory() as db:
-        assert db.scalar(select(SignAttempt.hint_used).where(SignAttempt.mode == "checkpoint")) is True
+        assert db.scalar(select(SignAttempt.hint_used).where(SignAttempt.mode == "quiz")) is True
 
 
 def test_strength_labels():
@@ -60,21 +60,28 @@ def test_confused_with_uses_recent_attempts():
     assert L.confused_with([None] * L.CONFUSION_WINDOW + ["N"]) is None  # too old
 
 
-def test_checkpoint_needs_five_new_letters_and_an_unmastered_one():
+def test_sections_are_groups_of_five_and_a_short_leftover_joins_the_last():
+    alphabet = [chr(c) for c in range(ord("A"), ord("Z") + 1)]
+    groups = L.sections(alphabet)
+    assert ["".join(g) for g in groups] == ["ABCDE", "FGHIJ", "KLMNO", "PQRST", "UVWXYZ"]
+    assert ["".join(g) for g in L.sections(list("ABCDEFGH"))] == ["ABCDE", "FGH"]  # 3 left: own section
+    assert L.sections(list("ABC")) == [list("ABC")]
+    assert L.sections([]) == []
+
+
+def test_learn_practice_cannot_master_but_keeps_mastered():
+    assert L.next_box(2, L.EASY, can_master=False) == 2
+    assert L.next_box(1, L.EASY, can_master=False) == 2
+    assert L.next_box(3, L.EASY, can_master=False) == 3
+    assert L.next_box(3, L.STRUGGLED, can_master=False) == 3
+
+
+def test_quiz_extras_are_weak_letters_weakest_first_and_capped():
     cards = [L.Card(i, g, 3) for i, g in enumerate("ABCDE")]
-    assert L.checkpoint(cards, 5) == []  # all mastered
-    cards[1].box = 1
-    cards[3].box = 2
-    assert L.checkpoint(cards, 4) == []  # not enough new letters yet
-    assert [c.gloss for c in L.checkpoint(cards, 5)] == ["B", "D"]  # weakest first
-
-
-def test_checkpoint_is_capped_and_adds_the_confused_partner():
-    cards = [L.Card(i, g, 1) for i, g in enumerate("ABCDE")]
-    cards.append(L.Card(9, "M", 3))
-    assert len(L.checkpoint(cards, 5)) == L.CHECKPOINT_SIZE
-    cards[0].confused_with = "M"
-    assert [c.gloss for c in L.checkpoint(cards, 5)] == ["A", "B", "C", "M"]
+    assert L.quiz_extras(cards) == []  # all mastered
+    for i, box in ((1, 2), (3, 1), (0, 1), (4, 2)):
+        cards[i].box = box
+    assert [c.gloss for c in L.quiz_extras(cards)] == ["A", "D", "B"]
 
 
 def test_schedule_intervals_include_mastered():
@@ -174,9 +181,12 @@ def test_first_learn_attempt_places_and_later_practice_moves_the_box(client):
     h = auth(client)
     first = learn(client, h, "A", time_ms=3000).json()["data"]
     assert (first["placed"], first["box_before"], first["box"], first["strength"]) == (True, None, 2, "learning")
-    again = learn(client, h, "A", time_ms=2000).json()["data"]  # easy -> mastered
-    assert (again["placed"], again["box_before"], again["box"], again["strength"]) == (False, 2, 3, "mastered")
-    assert learn(client, h, "A", time_ms=20000).json()["data"]["box"] == 3  # struggled: stays
+    again = learn(client, h, "A", time_ms=2000).json()["data"]  # easy, but Learn can't master
+    assert (again["placed"], again["box_before"], again["box"], again["strength"]) == (False, 2, 2, "learning")
+    assert learn(client, h, "A", time_ms=20000).json()["data"]["box"] == 2  # struggled: stays
+    assert learn(client, h, "A", time_ms=20000).json()["data"]["box"] == 2
+    assert attempt(client, h, "A", mode="quiz").json()["data"]["box"] == 3  # a quiz can master it
+    assert learn(client, h, "A", time_ms=2000).json()["data"]["box"] == 3  # and Learn keeps it there
     assert learn(client, h, "B", time_ms=3000, resets=4).json()["data"]["outcome"] == "easy"  # resets aren't judged
     with client.session_factory() as db:
         assert db.scalar(select(SignAttempt.mode).limit(1)) == "learn"
@@ -192,19 +202,48 @@ def test_review_moves_boxes_and_reports_the_decision(client):
     assert attempt(client, h, "A", accepted=False, time_ms=10000).json()["data"]["box"] == 1
 
 
-def test_checkpoint_due_after_five_new_letters(client):
+def test_section_quiz_due_once_the_section_is_learned(client):
     h = auth(client)
-    for g in "ABCD":
-        data = learn(client, h, g, time_ms=3000).json()["data"]
-        assert data["checkpoint"] is None
-    assert (data["new_since_checkpoint"], data["checkpoint_every"]) == (4, 5)
-    data = learn(client, h, "E", time_ms=9000).json()["data"]  # 5 new: E weak, the rest learning
-    assert [s["gloss"] for s in data["checkpoint"]["signs"]] == ["E", "A", "B"]
-
-    attempt(client, h, "E", mode="checkpoint")  # a checkpoint attempt resets the count
     data = state(client, h)
-    assert (data["new_since_checkpoint"], data["checkpoint"]) == (0, None)
-    assert learn(client, h, "F", time_ms=3000).json()["data"]["new_since_checkpoint"] == 1
+    assert [s["glosses"] for s in data["sections"]] == [list("ABCDE"), list("FGHIJKL")]
+    assert data["quiz"] is None
+    for g in "ABCD":
+        assert learn(client, h, g, time_ms=3000).json()["data"]["quiz"] is None
+    data = learn(client, h, "E", time_ms=9000).json()["data"]
+    assert data["quiz"]["section"] == 0
+    assert [(s["gloss"], s["needed"]) for s in data["quiz"]["signs"]] == [(g, 2) for g in "ABCDE"]
+    assert [s["passed"] for s in data["sections"]] == [False, False]
+
+
+def test_section_quiz_needs_two_correct_signs_per_letter(client):
+    h = auth(client)
+    for g in "ABCDE":
+        learn(client, h, g, time_ms=3000)
+    attempt(client, h, "A", mode="quiz")
+    attempt(client, h, "B", mode="quiz", accepted=False)  # "Don't know" doesn't count
+    quiz = state(client, h)["quiz"]
+    assert {s["gloss"]: s["needed"] for s in quiz["signs"]} == {"A": 1, "B": 2, "C": 2, "D": 2, "E": 2}
+
+    for g in "ABCDE":
+        attempt(client, h, g, mode="quiz")
+    for g in "BCDE":
+        attempt(client, h, g, mode="quiz", time_ms=9000)  # struggled still counts as signed right
+    data = state(client, h)
+    assert data["quiz"] is None and [s["passed"] for s in data["sections"]] == [True, False]
+
+
+def test_next_quiz_brings_back_weak_letters_from_earlier_sections(client):
+    h = auth(client)
+    for g in "ABCDE":
+        learn(client, h, g, time_ms=3000)
+    for g in "ABCDE" * 2:
+        attempt(client, h, g, mode="quiz")  # all mastered...
+    attempt(client, h, "C", mode="quiz", accepted=False)  # ...except C, back to Weak
+    for g in "FGHIJKL":
+        learn(client, h, g, time_ms=3000)
+    quiz = state(client, h)["quiz"]
+    assert quiz["section"] == 1
+    assert [(s["gloss"], s["needed"]) for s in quiz["signs"]] == [(g, 2) for g in "FGHIJKL"] + [("C", 1)]
 
 
 def test_confusion_is_tracked(client):
@@ -237,7 +276,7 @@ def test_review_set_caps_at_ten_and_skips_empty_sessions(client):
 
     h2 = auth(client, "ben@example.com")
     learn(client, h2, "A", time_ms=3000)
-    learn(client, h2, "A", time_ms=3000)  # mastered only: nothing due until session 4
+    attempt(client, h2, "A", mode="quiz")  # mastered only: nothing due until session 4
     data = review_set(client, h2)
     assert data["session"] == 4 and [s["gloss"] for s in data["signs"]] == ["A"]
 
@@ -272,6 +311,7 @@ def test_attempt_validation_and_visibility(client):
     assert attempt(client, h, "A", mode="learn", accepted=False).status_code == 422
     assert attempt(client, h, "A", confused_with="n; drop").status_code == 422
     assert attempt(client, h, "A", mode="exam").status_code == 422
+    assert attempt(client, h, "A", mode="checkpoint").status_code == 422  # replaced by section quizzes
     assert client.get("/api/v1/adaptive/state").status_code == 401
 
 

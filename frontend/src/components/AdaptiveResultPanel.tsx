@@ -17,11 +17,11 @@ interface Props {
   error?: string;
   // Used for the side-by-side pictures when the camera confused this letter with another.
   lessons: Lesson[];
-  // Learn only: say whether a checkpoint was added.
-  showCheckpointNote?: boolean;
+  // Learn only: say when this letter's section quiz comes.
+  showQuizNote?: boolean;
 }
 
-export default function AdaptiveResultPanel({ letter, stats, decision, error, lessons, showCheckpointNote }: Props) {
+export default function AdaptiveResultPanel({ letter, stats, decision, error, lessons, showQuizNote }: Props) {
   if (error) return <p className="text-sm font-bold text-red-600">{error}</p>;
   if (!decision) return <p className="text-sm font-bold text-muted">Saving your result…</p>;
 
@@ -64,7 +64,7 @@ export default function AdaptiveResultPanel({ letter, stats, decision, error, le
         </div>
       )}
 
-      {showCheckpointNote && <p className="text-muted">{checkpointSentence(decision)}</p>}
+      {showQuizNote && quizSentence(letter, decision) && <p className="text-muted">{quizSentence(letter, decision)}</p>}
     </div>
   );
 }
@@ -78,12 +78,13 @@ function decisionSentence(letter: string, d: AttemptDecision): string {
   return `“${letter}” stays at ${now}.${d.outcome === 'struggled' ? ' Sign it a bit faster to move it up.' : ''}`;
 }
 
-function checkpointSentence(d: AttemptDecision): string {
-  if (d.checkpoint) {
-    const letters = d.checkpoint.signs.map((s) => s.gloss).join(', ');
-    return `Checkpoint added: you've learned ${d.checkpoint_every} new letters, so practise ${letters} before moving on.`;
+function quizSentence(letter: string, d: AttemptDecision): string {
+  const section = d.sections.find((s) => s.glosses.includes(letter));
+  if (!section || section.passed) return '';
+  const range = section.glosses.length > 1 ? `${section.glosses[0]}–${section.glosses[section.glosses.length - 1]}` : letter;
+  const last = section.glosses[section.glosses.length - 1];
+  if (d.quiz && d.quiz.signs.some((s) => s.gloss === letter)) {
+    return `The ${range} quiz is ready: sign each letter right twice, from memory, to unlock the next letters.`;
   }
-  const left = d.checkpoint_every - d.new_since_checkpoint;
-  if (left > 0) return `Next checkpoint after ${left} more new ${left === 1 ? 'letter' : 'letters'}.`;
-  return 'No checkpoint needed: all your letters are mastered.';
+  return `The ${range} quiz starts after you learn “${last}”.`;
 }

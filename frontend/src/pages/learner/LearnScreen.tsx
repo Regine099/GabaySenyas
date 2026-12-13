@@ -57,7 +57,7 @@ function LearnContent({ lessons: LESSONS, completed, markCompleted, exam, adapti
   });
   const [tab, setTab] = useState<Tab>(new URLSearchParams(window.location.search).has('mock') ? 'practice' : 'lesson');
   // ?review=1 (from the home page's Review card) opens the spaced review.
-  const [session, setSession] = useState<'checkpoint' | 'review' | null>(() =>
+  const [session, setSession] = useState<'quiz' | 'review' | null>(() =>
     new URLSearchParams(window.location.search).has('review') ? 'review' : null,
   );
   const [last, setLast] = useState<LastAttempt | null>(null);
@@ -67,16 +67,36 @@ function LearnContent({ lessons: LESSONS, completed, markCompleted, exam, adapti
     () => Object.fromEntries((adaptive?.letters ?? []).map((l) => [l.gloss, l.strength])) as Record<string, Strength>,
     [adaptive],
   );
-  const checkpoint = adaptive?.checkpoint ?? null;
+  const quiz = adaptive?.quiz ?? null;
   const review = adaptive?.review.session && adaptive.review.signs.length ? adaptive.review : null;
+  const sections = useMemo(() => adaptive?.sections ?? [], [adaptive]);
+  const sectionOf = useMemo(
+    () => new Map(sections.flatMap((s, i) => s.glosses.map((g) => [g, i] as const))),
+    [sections],
+  );
+  const sectionLabel = (i: number) => {
+    const g = sections[i]?.glosses ?? [];
+    return g.length > 1 ? `${g[0]}–${g[g.length - 1]}` : (g[0] ?? '');
+  };
+  // The first letter of a section waits until the previous section's quiz is passed.
+  const waitsForQuiz = (i: number) => {
+    const s = sectionOf.get(LESSONS[i].letter);
+    return s !== undefined && s > 0 && sections[s].glosses[0] === LESSONS[i].letter && !sections[s - 1].passed;
+  };
 
-  // A letter unlocks after the previous one is completed (A is always open). While the system has a checkpoint
-  // pending, new letters stay locked until it's done; letters already learned stay open.
+  // A letter unlocks after the previous one is completed (A is always open), and a new section after its quiz.
+  // Letters already learned stay open.
   const isUnlocked = (i: number) =>
     i === 0 ||
-    (completed.includes(LESSONS[i - 1].letter) && (completed.includes(LESSONS[i].letter) || !checkpoint));
+    completed.includes(LESSONS[i].letter) ||
+    (completed.includes(LESSONS[i - 1].letter) && !waitsForQuiz(i));
+  const lockReason = (i: number) =>
+    completed.includes(LESSONS[i - 1].letter)
+      ? `Pass the ${sectionLabel((sectionOf.get(LESSONS[i].letter) ?? 1) - 1)} quiz first`
+      : `Finish ${LESSONS[i - 1].letter} first`;
   const nextLocked = index < LESSONS.length - 1 && !isUnlocked(index + 1);
-  const checkpointBlocks = nextLocked && completed.includes(lesson.letter) && !!checkpoint;
+  const quizBlocks = nextLocked && completed.includes(lesson.letter) && !!quiz;
+  const quizTitle = quiz ? `${sectionLabel(quiz.section)} quiz` : '';
   const allDone = LESSONS.every((l) => completed.includes(l.letter));
 
   const go = (i: number) => {
@@ -100,9 +120,10 @@ function LearnContent({ lessons: LESSONS, completed, markCompleted, exam, adapti
   );
 
 
-  const sessionSigns = session === 'checkpoint' ? checkpoint?.signs : session === 'review' ? review?.signs : undefined;
-  const extraStep = checkpoint
-    ? { label: `Checkpoint · ${checkpoint.signs.length} letters`, active: session === 'checkpoint', onSelect: () => setSession('checkpoint') }
+  const sessionSigns = session === 'quiz' ? quiz?.signs : session === 'review' ? review?.signs : undefined;
+  // A due section quiz comes first; spaced review once the whole alphabet is learned.
+  const extraStep = quiz
+    ? { label: `Quiz · ${sectionLabel(quiz.section)}`, active: session === 'quiz', onSelect: () => setSession('quiz') }
     : allDone && review
       ? { label: `Review · ${review.signs.length} due`, active: session === 'review', onSelect: () => setSession('review') }
       : null;
@@ -120,6 +141,7 @@ function LearnContent({ lessons: LESSONS, completed, markCompleted, exam, adapti
           completed={completed}
           strengths={strengths}
           isUnlocked={isUnlocked}
+          lockReason={lockReason}
           onSelect={go}
           extraStep={extraStep}
         />
@@ -130,6 +152,7 @@ function LearnContent({ lessons: LESSONS, completed, markCompleted, exam, adapti
               <AdaptiveSession
                 key={session}
                 mode={session}
+                title={session === 'quiz' ? quizTitle : 'Review'}
                 signs={sessionSigns}
                 session={session === 'review' ? review?.session ?? undefined : undefined}
                 lessons={LESSONS}
@@ -176,7 +199,7 @@ function LearnContent({ lessons: LESSONS, completed, markCompleted, exam, adapti
                       decision={last.decision}
                       error={last.error}
                       lessons={LESSONS}
-                      showCheckpointNote
+                      showQuizNote
                     />
                   ) : undefined
                 }
@@ -197,18 +220,18 @@ function LearnContent({ lessons: LESSONS, completed, markCompleted, exam, adapti
                 <div className="flex items-center gap-3">
                   {nextLocked && (
                     <span className="hidden text-xs font-bold text-muted sm:inline">
-                      {checkpointBlocks
-                        ? 'Finish the checkpoint to unlock the next letter'
+                      {quizBlocks
+                        ? `Pass the ${quizTitle} to unlock the next letters`
                         : `Complete “${lesson.letter}” to unlock the next letter`}
                     </span>
                   )}
-                  {checkpointBlocks ? (
+                  {quizBlocks ? (
                     <button
                       type="button"
-                      onClick={() => setSession('checkpoint')}
+                      onClick={() => setSession('quiz')}
                       className="whitespace-nowrap rounded-lg bg-amber-brand px-5 py-2.5 text-sm font-extrabold text-navy-900 hover:brightness-95"
                     >
-                      Start checkpoint ›
+                      Start the quiz ›
                     </button>
                   ) : index < LESSONS.length - 1 ? (
                     <button
@@ -236,8 +259,8 @@ function LearnContent({ lessons: LESSONS, completed, markCompleted, exam, adapti
               </div>
               {nextLocked && (
                 <p className="mt-2 text-right text-xs font-bold text-muted sm:hidden">
-                  {checkpointBlocks
-                    ? 'Finish the checkpoint to unlock the next letter'
+                  {quizBlocks
+                    ? `Pass the ${quizTitle} to unlock the next letters`
                     : `Complete “${lesson.letter}” to unlock the next letter`}
                 </p>
               )}
