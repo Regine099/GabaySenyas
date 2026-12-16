@@ -12,6 +12,9 @@ export default defineConfig(({ mode }) => {
     server: {
       open: true,
       host: phone ? true : undefined,
+      // Lets teammates open it through a Cloudflare quick tunnel (https://<random>.trycloudflare.com),
+      // which gives the camera the https:// it needs. `vite preview` uses the same hosts and /api proxy.
+      allowedHosts: ['.trycloudflare.com'],
       proxy: {
         '/api': {
           target: 'http://127.0.0.1:8000',

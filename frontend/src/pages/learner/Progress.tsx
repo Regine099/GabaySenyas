@@ -1,7 +1,5 @@
-// My Progress: progress in each class the signer joined (each lesson with its practical exam), then the letters not mastered yet.
-import { useEffect, useState } from 'react';
+// My Progress: progress in each lesson of the fixed course (with the alphabet's practical exam), then the letters not mastered yet.
 import { Navigate } from 'react-router-dom';
-import { listJoinedClasses, type JoinedClass } from '../../api/classes';
 import { ALPHABET_LESSON_ID } from '../../api/lessons';
 import ExamProgressBar from '../../components/ExamProgressBar';
 import { useCourse } from '../../lib/useCourse';
@@ -30,20 +28,7 @@ function ProgressBar({ pct, label, className }: { pct: number; label: string; cl
 }
 
 export default function Progress() {
-  const { lessons: LESSONS, exam, adaptive, loading, error } = useCourse();
-  const [classes, setClasses] = useState<JoinedClass[] | null>(null);
-  const [classesError, setClassesError] = useState('');
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    listJoinedClasses(ctrl.signal)
-      .then(setClasses)
-      .catch((e) => {
-        if (!ctrl.signal.aborted) setClassesError(e instanceof Error ? e.message : 'Could not load your classes.');
-      });
-    return () => ctrl.abort();
-  }, []);
-
+  const { course, lessons: LESSONS, exam, adaptive, loading, error } = useCourse();
 
   if (loading || error) {
     return (
@@ -53,7 +38,7 @@ export default function Progress() {
     );
   }
 
-  if (LESSONS.length === 0) return <Navigate to="/home" replace />; // no class joined yet
+  if (LESSONS.length === 0) return <Navigate to="/home" replace />; // course not seeded yet
 
   // Each learned sign's strength from the adaptive system (signs not learned yet aren't in the list).
   const signs = new Map((adaptive?.letters ?? []).map((c) => [c.gloss, c]));
@@ -66,55 +51,26 @@ export default function Progress() {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
         <h1 className="mb-5 text-2xl font-extrabold tracking-tight sm:text-3xl">My Progress</h1>
 
-        <section aria-label="Progress by class" className="grid gap-4 md:grid-cols-2">
-          {classesError ? (
-            <p role="alert" className="font-bold text-[#b42318]">{classesError}</p>
-          ) : !classes ? (
-            <p className="font-bold text-muted">Loading your classes…</p>
-          ) : (
-            classes.map((c) => {
-              const done = c.lessons.reduce((n, l) => n + l.signs_completed, 0);
-              const mastered = c.lessons.reduce((n, l) => n + l.signs_mastered, 0);
-              const signs = c.lessons.reduce((n, l) => n + l.signs_total, 0);
-              // Progress by strength: 100% only when every sign is mastered.
-              const pct = c.mastery;
-              return (
-                <article key={c.id} className="rounded-xl border border-line bg-white p-4 shadow-sm">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <h2 className="text-base font-extrabold">{c.name}</h2>
-                    <span className="text-sm font-extrabold text-navy-900">{pct}%</span>
-                  </div>
-                  <ProgressBar pct={pct} label={`${c.name} progress`} className="bg-navy-900" />
-                  <p className="mt-1.5 text-[11px] text-muted">
-                    {done} of {signs} signs learned · {mastered} mastered
-                  </p>
-                  {c.lessons.length === 0 ? (
-                    <p className="mt-3 text-xs text-muted">Your teacher hasn't added lessons to this class yet.</p>
-                  ) : (
-                    <ul className="mt-3 grid gap-2 border-t border-line pt-3">
-                      {c.lessons.map((l) => {
-                        const lessonPct = l.mastery;
-                        return (
-                          <li key={l.id}>
-                            <div className="flex justify-between text-xs font-bold">
-                              <span>{l.title}</span>
-                              <span className="text-muted">
-                                {lessonPct}% · {l.signs_mastered}/{l.signs_total} mastered
-                              </span>
-                            </div>
-                            <ProgressBar pct={lessonPct} label={`${l.title} progress in ${c.name}`} className="bg-teal-brand" />
-                            {l.id === ALPHABET_LESSON_ID && (
-                              <ExamProgressBar exam={exam} unlocked={l.signs_completed === l.signs_total} className="mt-2" />
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </article>
-              );
-            })
-          )}
+        <section aria-label="Progress by lesson" className="grid gap-4 md:grid-cols-2">
+          {course.map((l) => (
+            <article key={l.id} className="rounded-xl border border-line bg-white p-4 shadow-sm">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-base font-extrabold">{l.title}</h2>
+                <span className="text-sm font-extrabold text-navy-900">{l.locked ? 'Locked' : `${l.mastery}%`}</span>
+              </div>
+              <ProgressBar pct={l.mastery} label={`${l.title} progress`} className="bg-navy-900" />
+              <p className="mt-1.5 text-[11px] text-muted">
+                {l.locked
+                  ? 'Finish the previous lesson’s exam to unlock this lesson.'
+                  : l.signs_total === 0
+                    ? 'Lessons for this course are on the way.'
+                    : `${l.signs_completed} of ${l.signs_total} signs learned · ${l.signs_mastered} mastered`}
+              </p>
+              {l.id === ALPHABET_LESSON_ID && (
+                <ExamProgressBar exam={exam} unlocked={l.signs_completed === l.signs_total} className="mt-3" />
+              )}
+            </article>
+          ))}
         </section>
 
         <section aria-labelledby="signs-title" className="mt-5 rounded-xl border border-line bg-white p-4 shadow-sm sm:p-5">

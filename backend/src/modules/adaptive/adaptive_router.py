@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from src.core.database import get_db
 from src.core.security import get_current_user
-from src.modules.classes.classes_access import require_visible_sign, visible_lessons
+from src.modules.lessons.lessons_access import require_unlocked_sign, unlocked_lesson_ids
 from src.modules.lessons.lessons_model import Lesson, Sign
 from src.modules.progress.progress_model import STATUS_MASTERED, LearnerSignProgress
 from src.modules.users.users_model import User
@@ -45,7 +45,7 @@ class AttemptIn(BaseModel):
 @router.post("/attempts")
 def record_attempt(body: AttemptIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """Save one attempt, update the letter's box, and return what the system decided."""
-    require_visible_sign(db, user, body.sign_id)
+    require_unlocked_sign(db, user, body.sign_id)
     p = db.scalar(select(LearnerSignProgress).where(
         LearnerSignProgress.learner_id == user.id, LearnerSignProgress.sign_id == body.sign_id))
     if p is None:
@@ -127,8 +127,8 @@ def _state(db: Session, user: User) -> dict:
 
 
 def _course(db: Session, user: User) -> list[list[tuple[int, str]]]:
-    """The learner's visible signs as (id, gloss), in course order, split into sections within each lesson."""
-    lesson_ids = db.scalars(visible_lessons(user).with_only_columns(Lesson.id).order_by(Lesson.order_index, Lesson.id)).all()
+    """The learner's unlocked signs as (id, gloss), in course order, split into sections within each lesson."""
+    lesson_ids = unlocked_lesson_ids(db, user)
     by_lesson: dict[int, list[tuple[int, str]]] = {i: [] for i in lesson_ids}
     for lesson_id, sign_id, gloss in db.execute(
         select(Sign.lesson_id, Sign.id, Sign.gloss).where(Sign.lesson_id.in_(lesson_ids)).order_by(Sign.order_index, Sign.id)
@@ -161,8 +161,8 @@ def _sections_and_quiz(db: Session, user: User, course: list[list[tuple[int, str
 
 
 def _cards(db: Session, user: User) -> list[leitner.Card]:
-    """The learner's finished, visible letters with the stats the rules sort by."""
-    visible = visible_lessons(user).with_only_columns(Lesson.id)
+    """The learner's finished letters in unlocked lessons, with the stats the rules sort by."""
+    visible = unlocked_lesson_ids(db, user)
     mine = SignAttempt.learner_id == user.id
     stats = (
         select(

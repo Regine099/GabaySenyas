@@ -61,15 +61,10 @@ export function clearSession() {
   }
 }
 
-// Where a user lands after signing in: FSL Teachers (and admins) go to class management, Signers to their course list.
-export function homePathFor(user: User): string {
-  return user.role === 'teacher' || user.role === 'admin' ? '/teacher/classes' : '/home';
-}
-
-// After sign-in/sign-up: return to the page RequireAuth sent them away from, else their home page.
+// After sign-in/sign-up: return to the page RequireAuth sent them away from, else the course list.
 // Only same-app paths are accepted ("/x", not "//host" or full URLs).
-export function afterAuthPath(state: unknown, user: User): string {
+export function afterAuthPath(state: unknown): string {
   const from = (state as { from?: unknown } | null)?.from;
   if (typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')) return from;
-  return homePathFor(user);
+  return '/home';
 }

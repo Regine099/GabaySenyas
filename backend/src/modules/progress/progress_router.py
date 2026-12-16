@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from src.core.database import get_db
 from src.core.errors import AppError
 from src.core.security import get_current_user
-from src.modules.classes.classes_access import require_visible_sign, visible_lessons
+from src.modules.lessons.lessons_access import require_unlocked_lesson, require_unlocked_sign
 from src.modules.lessons.lessons_model import Lesson, Sign
 from src.modules.users.users_model import User
 
@@ -40,8 +40,7 @@ def my_progress(db: Session = Depends(get_db), user: User = Depends(get_current_
 # POST /signs/{id}/attempts (server-side scoring) when that endpoint exists.
 @router.post("/progress/me/signs/{sign_id}/complete")
 def complete_sign(sign_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    # Only signs in lessons this user can open (for signers: lessons deployed to a class they joined).
-    require_visible_sign(db, user, sign_id)
+    require_unlocked_sign(db, user, sign_id)
     p = db.scalar(select(LearnerSignProgress).where(
         LearnerSignProgress.learner_id == user.id, LearnerSignProgress.sign_id == sign_id))
     if p is None:
@@ -68,12 +67,6 @@ class ExamProgressIn(BaseModel):
         return self
 
 
-def _visible_lesson_or_404(db: Session, user: User, lesson_id: int) -> None:
-    visible = visible_lessons(user).with_only_columns(Lesson.id)
-    if db.scalar(select(Lesson.id).where(Lesson.id == lesson_id, Lesson.id.in_(visible))) is None:
-        raise AppError(404, "NOT_FOUND", "Lesson not found.")
-
-
 def _get_exam(db: Session, user: User, lesson_id: int) -> LearnerExamProgress | None:
     return db.scalar(select(LearnerExamProgress).where(
         LearnerExamProgress.learner_id == user.id, LearnerExamProgress.lesson_id == lesson_id))
@@ -81,14 +74,14 @@ def _get_exam(db: Session, user: User, lesson_id: int) -> LearnerExamProgress | 
 
 @router.get("/progress/me/exams/{lesson_id}")
 def my_exam_progress(lesson_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    _visible_lesson_or_404(db, user, lesson_id)
+    require_unlocked_lesson(db, user, lesson_id)
     return {"data": exam_out(lesson_id, _get_exam(db, user, lesson_id))}
 
 
 @router.put("/progress/me/exams/{lesson_id}")
 def save_exam_progress(lesson_id: int, body: ExamProgressIn, db: Session = Depends(get_db),
                        user: User = Depends(get_current_user)):
-    _visible_lesson_or_404(db, user, lesson_id)
+    require_unlocked_lesson(db, user, lesson_id)
     # The exam unlocks only once every sign of the lesson is complete.
     signs_total = db.scalar(select(func.count()).select_from(Sign).where(Sign.lesson_id == lesson_id))
     mastered = db.scalar(

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import UserMenu from './UserMenu';
-import { getUser, homePathFor } from '../lib/session';
+import { getUser } from '../lib/session';
 
 interface Props {
   // Progress by strength, 0-100 (100 only when every letter is mastered).
@@ -15,7 +15,7 @@ interface Props {
 export default function Header({ progress, backTo }: { progress?: Props | null; backTo?: string }) {
   const [logoOk, setLogoOk] = useState(true);
   const user = getUser();
-  const homePath = user ? homePathFor(user) : '/';
+  const homePath = user ? '/home' : '/';
   return (
     <header className="border-b border-line bg-white">
       <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">

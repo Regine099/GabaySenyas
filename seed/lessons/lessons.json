@@ -1,4 +1,6 @@
 [
   { "title": "FSL Alphabet", "description": "Fingerspell the letters A to Z.",
-    "difficulty_level": 1, "order_index": 1, "review_status": "draft" }
+    "difficulty_level": 1, "order_index": 1, "review_status": "draft" },
+  { "title": "FSL Greetings", "description": "Common everyday greetings in Filipino Sign Language.",
+    "difficulty_level": 1, "order_index": 2, "review_status": "draft" }
 ]

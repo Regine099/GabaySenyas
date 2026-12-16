@@ -1,8 +1,8 @@
-// Learner home after sign-in: welcome, "continue where you left off", and the course list ending in a Join class card.
-// With no class joined (or no lesson deployed to their classes) it shows only the Join class card.
+// Signer home after sign-in: welcome, "continue where you left off", and the fixed course list.
+// Lessons unlock in order: each one opens once the previous lesson's practical exam is done.
 import { Link } from 'react-router-dom';
 import { useCourse } from '../../lib/useCourse';
-import JoinClassCard from '../../components/JoinClassCard';
+import { ALPHABET_LESSON_ID } from '../../api/lessons';
 import ExamProgressBar from '../../components/ExamProgressBar';
 import ReviewCard from '../../components/ReviewCard';
 import { getUser } from '../../lib/session';
@@ -17,7 +17,7 @@ type Course = {
 };
 
 export default function Dashboard() {
-  const { lessons: LESSONS, completed, exam, adaptive, loading, error, reload } = useCourse();
+  const { course, lessons: LESSONS, completed, exam, adaptive, loading, error } = useCourse();
   const user = getUser();
   const firstName = user?.name.trim().split(/\s+/)[0] || 'there';
 
@@ -37,12 +37,7 @@ export default function Dashboard() {
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
             Welcome, {firstName}!
           </h1>
-          <p className="mt-1 text-muted">
-            You don't have any lessons yet. Ask your FSL Teacher for a class code and join their class to start.
-          </p>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <JoinClassCard onJoined={reload} />
-          </div>
+          <p className="mt-1 text-muted">The lessons aren't available yet. Please check back soon.</p>
         </main>
       </div>
     );
@@ -182,7 +177,33 @@ export default function Dashboard() {
                 </article>
               );
             })}
-            <JoinClassCard onJoined={reload} />
+            {course
+              .filter((l) => l.id !== ALPHABET_LESSON_ID)
+              .map((l, i, rest) => {
+                const before = i === 0 ? 'the FSL Alphabet' : rest[i - 1].title;
+                return (
+                  <article
+                    key={l.id}
+                    aria-disabled
+                    className="flex flex-col rounded-2xl border border-dashed border-line bg-white/60 p-5"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="grid size-12 place-items-center rounded-xl bg-surface text-lg text-muted" aria-hidden>
+                        {l.locked ? '🔒' : '⏳'}
+                      </span>
+                      <span className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-bold text-muted">
+                        {l.locked ? 'Locked' : 'Coming soon'}
+                      </span>
+                    </div>
+                    <p className="mt-4 text-[11px] font-bold uppercase tracking-widest text-muted">Beginner</p>
+                    <h3 className="mt-1 text-lg font-extrabold text-navy-900">{l.title}</h3>
+                    <p className="mt-1 flex-1 text-sm leading-6 text-muted">{l.description}</p>
+                    <p className="mt-5 border-t border-line pt-4 text-xs font-bold text-muted">
+                      {l.locked ? `Unlocks after you finish the ${before} exam.` : 'Lessons for this course are on the way.'}
+                    </p>
+                  </article>
+                );
+              })}
           </div>
         </section>
 

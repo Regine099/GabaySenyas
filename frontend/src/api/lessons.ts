@@ -30,13 +30,17 @@ export async function getLessonSigns(lessonId: number, signal?: AbortSignal): Pr
   }));
 }
 
-/** A lesson package: one lesson and all of its signs. */
+/** One lesson of the fixed course with this signer's progress. A lesson unlocks once the previous one's exam is done. */
 export type LessonSummary = {
   id: number;
   title: string;
   description: string;
   difficulty_level: number;
   signs_total: number;
+  locked: boolean;
+  signs_completed: number;
+  signs_mastered: number;
+  mastery: number; // 0-100 by strength; 100 only when every sign is mastered
 };
 
 export function listLessons(signal?: AbortSignal) {

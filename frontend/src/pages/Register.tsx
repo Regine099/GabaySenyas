@@ -1,18 +1,16 @@
-// Register an account as a signer (learner) or an FSL teacher.
+// Register a signer account for self-paced FSL lessons.
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { register } from '../api/auth';
 import { ApiError } from '../api/client';
 import { afterAuthPath, getToken, getUser, saveSession } from '../lib/session';
 import AuthLayout, {
-  AccountTypePicker,
   FormMessage,
   INPUT,
   LABEL,
   PasswordInput,
   PRIMARY_BTN,
   TEXT_LINK,
-  useAccountType,
   type Message,
 } from '../components/AuthLayout';
 
@@ -47,7 +45,6 @@ const STRENGTH = [
 ];
 
 export default function Register() {
-  const [role, setRole] = useAccountType();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -61,7 +58,7 @@ export default function Register() {
   // Checked once on mount, so a successful sign-up below doesn't race this redirect.
   const [alreadySignedIn] = useState(() => (getToken() ? getUser() : null));
 
-  if (alreadySignedIn) return <Navigate to={afterAuthPath(location.state, alreadySignedIn)} replace />;
+  if (alreadySignedIn) return <Navigate to={afterAuthPath(location.state)} replace />;
 
   const strength = passwordStrength(password);
 
@@ -83,9 +80,9 @@ export default function Register() {
     if (!validate()) return;
     setSubmitting(true);
     try {
-      const session = await register({ name: name.trim(), email: email.trim(), password, role });
+      const session = await register({ name: name.trim(), email: email.trim(), password });
       saveSession(session.access_token, session.user, true);
-      navigate(afterAuthPath(location.state, session.user), { replace: true });
+      navigate(afterAuthPath(location.state), { replace: true });
     } catch (error) {
       if (error instanceof ApiError && error.code === 'EMAIL_TAKEN') {
         setErrors({ email: error.message });
@@ -119,9 +116,7 @@ export default function Register() {
       subtitle="It’s free. Start learning FSL in a few minutes."
     >
       <form onSubmit={handleSubmit} noValidate className="mt-8">
-        <AccountTypePicker legend="I am signing up as" value={role} onChange={setRole} />
-
-        <label className={`${LABEL} mt-5`} htmlFor="name">
+        <label className={LABEL} htmlFor="name">
           Full name
         </label>
         <input
@@ -223,7 +218,7 @@ export default function Register() {
 
       <p className="mt-7 text-center text-sm text-[#60768a]">
         Already have an account?{' '}
-        <Link to={role === 'teacher' ? '/login?as=teacher' : '/login'} state={location.state} className={TEXT_LINK}>
+        <Link to="/login" state={location.state} className={TEXT_LINK}>
           Sign in
         </Link>
       </p>

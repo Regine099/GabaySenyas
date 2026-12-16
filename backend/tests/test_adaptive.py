@@ -11,7 +11,6 @@ from src.core.database import Base, get_db
 from src.modules.adaptive import adaptive_service as L
 from src.modules.adaptive.adaptive_model import SignAttempt
 from src.modules.adaptive.adaptive_model import upgrade_schema as upgrade_attempts
-from src.modules.classes.classes_model import Class, ClassLesson
 from src.modules.lessons.lessons_model import Lesson, Sign
 from src.modules.progress.progress_model import LearnerSignProgress, upgrade_schema
 
@@ -120,9 +119,8 @@ def client():
         lesson = Lesson(title="FSL Alphabet", description="A to Z", order_index=1)
         for i, g in enumerate(GLOSSES, 1):
             db.add(Sign(lesson=lesson, gloss=g, meaning_en=g, motion_type="static", order_index=i))
-        db.add(Lesson(title="Hidden", description="not deployed", order_index=2,
+        db.add(Lesson(title="Locked", description="next lesson, still locked", order_index=2,
                       signs=[Sign(gloss="Z", meaning_en="Z", motion_type="static", order_index=1)]))
-        db.add(Class(name="Section A", join_code="ABC234", deployments=[ClassLesson(lesson=lesson)]))
         db.commit()
 
     def override_db():
@@ -142,9 +140,7 @@ def client():
 
 def auth(client, email="ana@example.com"):
     r = client.post("/api/v1/auth/register", json={"name": "Ana", "email": email, "password": "secret-pass-1"})
-    headers = {"Authorization": f"Bearer {r.json()['data']['access_token']}"}
-    assert client.post("/api/v1/classes/join", json={"code": "abc234"}, headers=headers).status_code == 200
-    return headers
+    return {"Authorization": f"Bearer {r.json()['data']['access_token']}"}
 
 
 def sid(client, gloss):
@@ -302,7 +298,7 @@ def test_old_five_box_values_count_as_mastered(client):
 
 def test_attempt_validation_and_visibility(client):
     h = auth(client)
-    assert attempt(client, h, "Z").status_code == 404  # lesson not deployed to the class
+    assert attempt(client, h, "Z").status_code == 403  # next lesson is still locked
     assert attempt(client, h, "A", time_ms=-1).status_code == 422
     assert attempt(client, h, "A", resets=101).status_code == 422
     r = client.post("/api/v1/adaptive/attempts", headers=h, json={

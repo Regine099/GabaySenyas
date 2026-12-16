@@ -1,18 +1,16 @@
-// Login as a Signer or an FSL Teacher. The server checks the choice matches the account (admins may use either).
+// Sign in to continue self-paced FSL lessons.
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { login } from '../api/auth';
 import { ApiError } from '../api/client';
 import { afterAuthPath, getToken, getUser, saveSession } from '../lib/session';
 import AuthLayout, {
-  AccountTypePicker,
   FormMessage,
   INPUT,
   LABEL,
   PasswordInput,
   PRIMARY_BTN,
   TEXT_LINK,
-  useAccountType,
   type Message,
 } from '../components/AuthLayout';
 
@@ -23,7 +21,6 @@ const POINTS = [
 ];
 
 export default function Login() {
-  const [role, setRole] = useAccountType();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
@@ -34,7 +31,7 @@ export default function Login() {
   // Checked once on mount, so a successful sign-in below doesn't race this redirect.
   const [alreadySignedIn] = useState(() => (getToken() ? getUser() : null));
 
-  if (alreadySignedIn) return <Navigate to={afterAuthPath(location.state, alreadySignedIn)} replace />;
+  if (alreadySignedIn) return <Navigate to={afterAuthPath(location.state)} replace />;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -45,9 +42,9 @@ export default function Login() {
     setSubmitting(true);
     setMessage(null);
     try {
-      const session = await login({ email: email.trim(), password, role });
+      const session = await login({ email: email.trim(), password });
       saveSession(session.access_token, session.user, remember);
-      navigate(afterAuthPath(location.state, session.user), { replace: true });
+      navigate(afterAuthPath(location.state), { replace: true });
     } catch (error) {
       const text = error instanceof ApiError ? error.message : 'Something went wrong. Please try again.';
       setMessage({ tone: 'error', text });
@@ -68,9 +65,7 @@ export default function Login() {
       subtitle="Sign in to continue your FSL lessons."
     >
       <form onSubmit={handleSubmit} noValidate className="mt-8">
-        <AccountTypePicker legend="Sign in as" value={role} onChange={setRole} />
-
-        <label className={`${LABEL} mt-5`} htmlFor="email">
+        <label className={LABEL} htmlFor="email">
           Email address
         </label>
         <input
@@ -117,13 +112,9 @@ export default function Login() {
       </form>
 
       <p className="mt-7 text-center text-sm text-[#60768a]">
-        New to GabaySenyas? Create an account as a{' '}
+        New to GabaySenyas?{' '}
         <Link to="/register" state={location.state} className={TEXT_LINK}>
-          Signer
-        </Link>{' '}
-        or an{' '}
-        <Link to="/register?as=teacher" state={location.state} className={TEXT_LINK}>
-          FSL Teacher
+          Create an account
         </Link>
       </p>
     </AuthLayout>

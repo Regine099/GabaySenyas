@@ -6,7 +6,6 @@ from sqlalchemy.pool import StaticPool
 
 from main import app
 from src.core.database import Base, get_db
-from src.modules.classes.classes_model import Class, ClassLesson
 from src.modules.lessons.lessons_model import Lesson, Sign, SignStep
 from src.modules.progress.progress_model import LearnerExamProgress, LearnerSignProgress
 
@@ -24,8 +23,9 @@ def client():
             sign = Sign(lesson=lesson, gloss=gloss, meaning_en=f"Letter {gloss}", motion_type="static", order_index=order)
             sign.steps = [SignStep(step_number=2, instruction=f"{gloss} second"), SignStep(step_number=1, instruction=f"{gloss} first")]
             db.add(sign)
-        # Signers see a lesson only through a class it is deployed to.
-        db.add(Class(name="Section A", join_code="ABC234", deployments=[ClassLesson(lesson=lesson)]))
+        # Second lesson of the fixed course: locked until the first lesson's exam is finished.
+        db.add(Lesson(title="FSL Greetings", description="Common greetings", order_index=2,
+                      signs=[Sign(gloss="HELLO", meaning_en="Hello", motion_type="dynamic", order_index=1)]))
         db.commit()
 
     def override_db():
@@ -42,13 +42,9 @@ def client():
     app.dependency_overrides.clear()
 
 
-def auth(client, email="ana@example.com", join=True):
-    """A new signer; by default they join the class the lesson is deployed to."""
+def auth(client, email="ana@example.com"):
     r = client.post("/api/v1/auth/register", json={"name": "Ana", "email": email, "password": "secret-pass-1"})
-    headers = {"Authorization": f"Bearer {r.json()['data']['access_token']}"}
-    if join:
-        assert client.post("/api/v1/classes/join", json={"code": "abc234"}, headers=headers).status_code == 200
-    return headers
+    return {"Authorization": f"Bearer {r.json()['data']['access_token']}"}
 
 
 def sign_id(client, gloss):
@@ -66,7 +62,10 @@ def test_list_lessons(client):
     r = client.get("/api/v1/lessons", headers=auth(client))
     assert r.status_code == 200
     assert r.json()["data"] == [
-        {"id": 1, "title": "FSL Alphabet", "description": "A to Z", "difficulty_level": 1, "signs_total": 3}
+        {"id": 1, "title": "FSL Alphabet", "description": "A to Z", "difficulty_level": 1, "signs_total": 3,
+         "locked": False, "signs_completed": 0, "signs_mastered": 0, "mastery": 0},
+        {"id": 2, "title": "FSL Greetings", "description": "Common greetings", "difficulty_level": 1, "signs_total": 1,
+         "locked": True, "signs_completed": 0, "signs_mastered": 0, "mastery": 0},
     ]
 
 
@@ -121,19 +120,19 @@ def test_progress_is_private_to_each_user(client):
     assert client.get("/api/v1/progress/me", headers=ben).json()["data"] == []
 
 
-def test_signer_without_a_class_sees_no_lessons(client):
-    headers = auth(client, join=False)
-    assert client.get("/api/v1/lessons", headers=headers).json()["data"] == []
-    assert client.get("/api/v1/lessons/1", headers=headers).status_code == 404
-    r = client.post(f"/api/v1/progress/me/signs/{sign_id(client, 'A')}/complete", headers=headers)
-    assert r.status_code == 404
+def test_next_lesson_is_locked_until_previous_exam_is_finished(client):
+    headers = auth(client)
+    hello = sign_id(client, "HELLO")
+    r = client.get("/api/v1/lessons/2", headers=headers)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "LESSON_LOCKED"
+    assert client.post(f"/api/v1/progress/me/signs/{hello}/complete", headers=headers).status_code == 403
+    assert client.get("/api/v1/progress/me/exams/2", headers=headers).status_code == 403
 
-
-def test_teacher_sees_every_lesson_without_a_class(client):
-    r = client.post("/api/v1/auth/register", json={
-        "name": "Tess", "email": "tess@example.com", "password": "secret-pass-1", "role": "teacher"})
-    headers = {"Authorization": f"Bearer {r.json()['data']['access_token']}"}
-    assert [l["id"] for l in client.get("/api/v1/lessons", headers=headers).json()["data"]] == [1]
+    complete_all(client, headers)
+    client.put("/api/v1/progress/me/exams/1", json={"total_words": 1, "results": ["skipped"]}, headers=headers)
+    assert [l["locked"] for l in client.get("/api/v1/lessons", headers=headers).json()["data"]] == [False, False]
+    assert client.get("/api/v1/lessons/2", headers=headers).status_code == 200
+    assert client.post(f"/api/v1/progress/me/signs/{hello}/complete", headers=headers).status_code == 200
 
 
 def complete_all(client, headers):
@@ -180,8 +179,3 @@ def test_exam_rejects_bad_results(client):
     assert r.status_code == 422
     r = client.put("/api/v1/progress/me/exams/1", json={"total_words": 2, "results": ["maybe"]}, headers=headers)
     assert r.status_code == 422
-
-
-def test_exam_for_unjoined_lesson_is_404(client):
-    headers = auth(client, join=False)
-    assert client.get("/api/v1/progress/me/exams/1", headers=headers).status_code == 404

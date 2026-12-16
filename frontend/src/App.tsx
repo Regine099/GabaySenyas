@@ -10,7 +10,6 @@ import LearnScreen from './pages/learner/LearnScreen';
 import Progress from './pages/learner/Progress';
 import Practice from './pages/learner/Practice';
 import Exam from './pages/learner/Exam';
-import Classes from './pages/teacher/Classes';
 
 export default function App() {
   return (
@@ -26,11 +25,6 @@ export default function App() {
         </Route>
         <Route path="/learn" element={<LearnScreen />} />
         <Route path="/practice" element={<Practice />} />
-      </Route>
-      <Route element={<RequireAuth roles={['teacher', 'admin']} />}>
-        <Route element={<AppLayout />}>
-          <Route path="/teacher/classes" element={<Classes />} />
-        </Route>
       </Route>
     </Routes>
   );

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Lesson } from '../data/lessons';
-import { ALPHABET_LESSON_ID, getLessonSigns, listLessons } from '../api/lessons';
+import { ALPHABET_LESSON_ID, getLessonSigns, listLessons, type LessonSummary } from '../api/lessons';
 import { completeSign, getExamProgress, getMyProgress, type ExamProgress } from '../api/progress';
 import { getAdaptiveState, recordAttempt, type AdaptiveState, type AttemptDecision } from '../api/adaptive';
 import type { AttemptStats } from '../components/PracticeView';
@@ -25,9 +25,10 @@ function clearOldProgress() {
   }
 }
 
-/** The alphabet lesson's signs, the letters this user has completed and their practical exam progress, from the backend.
- * Empty until the signer joins a class the alphabet lesson is deployed to. */
+/** The fixed course (every lesson, locked or not), the alphabet lesson's signs, the letters this user has completed
+ * and their practical exam progress, from the backend. */
 export function useCourse() {
+  const [course, setCourse] = useState<LessonSummary[]>([]);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [completed, setCompleted] = useState<string[]>([]);
   const [exam, setExam] = useState<ExamProgress | null>(null);
@@ -63,6 +64,7 @@ export function useCourse() {
         }
         clearOldProgress();
 
+        setCourse(available);
         setLessons(signs);
         setExam(examProgress);
         setAdaptive(signs.length ? await getAdaptiveState(controller.signal).catch(() => null) : null);
@@ -107,5 +109,5 @@ export function useCourse() {
     [lessons, reloadAdaptive],
   );
 
-  return { lessons, completed, markCompleted, exam, setExam, adaptive, reloadAdaptive, loading, error, reload };
+  return { course, lessons, completed, markCompleted, exam, setExam, adaptive, reloadAdaptive, loading, error, reload };
 }

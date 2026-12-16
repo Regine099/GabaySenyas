@@ -29,10 +29,22 @@ def init_db() -> None:
     import src.modules.users.users_model  # noqa: F401  (registers the model on Base)
     import src.modules.lessons.lessons_model  # noqa: F401  (registers the model on Base)
     import src.modules.progress.progress_model  # noqa: F401  (registers the model on Base)
-    import src.modules.classes.classes_model  # noqa: F401  (registers the model on Base)
     import src.modules.adaptive.adaptive_model  # noqa: F401  (registers the model on Base)
 
     Base.metadata.create_all(bind=engine)
-    src.modules.classes.classes_model.upgrade_schema(engine)
+    _remove_teachers_and_classes()
     src.modules.progress.progress_model.upgrade_schema(engine)
     src.modules.adaptive.adaptive_model.upgrade_schema(engine)
+
+
+def _remove_teachers_and_classes() -> None:
+    """GabaySenyas is self-paced for signers only: drop the old class tables and FSL Teacher accounts."""
+    from sqlalchemy import text
+
+    with engine.begin() as conn:
+        for table in ("class_members", "class_lessons", "classes"):
+            conn.execute(text(f"DROP TABLE IF EXISTS {table}"))
+        teachers = "SELECT id FROM users WHERE role = 'teacher'"
+        for table in ("sign_attempts", "learner_sign_progress", "learner_exam_progress"):
+            conn.execute(text(f"DELETE FROM {table} WHERE learner_id IN ({teachers})"))
+        conn.execute(text("DELETE FROM users WHERE role = 'teacher'"))

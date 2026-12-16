@@ -13,7 +13,6 @@ from src.modules.auth.auth_router import router as auth_router
 from src.modules.users.users_router import router as users_router
 from src.modules.lessons.lessons_router import router as lessons_router
 from src.modules.progress.progress_router import router as progress_router
-from src.modules.classes.classes_router import router as classes_router
 from src.modules.adaptive.adaptive_router import router as adaptive_router
 
 
@@ -30,7 +29,6 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(lessons_router)
 app.include_router(progress_router)
-app.include_router(classes_router)
 app.include_router(adaptive_router)
 
 if settings.dev_recognition:
